@@ -1,0 +1,3042 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Four-Factor Stock Forecast Analytics</title>
+    <!-- Use stable CDN resources -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <!-- KaTeX for formula rendering -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: radial-gradient(circle at top right, #1e2329, #0b0e11); /* Warm dark radial gradient */
+            color: #eaecef;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            display: flex;
+            height: 100vh;
+        }
+        /* Sidebar */
+        .sidebar {
+            width: 240px;
+            background: rgba(22, 26, 30, 0.6); /* Semi-transparent */
+            backdrop-filter: blur(15px); /* Frosted glass */
+            border-right: 1px solid rgba(240, 185, 11, 0.2);
+            display: flex;
+            flex-direction: column;
+            padding: 20px 0;
+            flex-shrink: 0;
+            z-index: 100;
+        }
+        .sidebar-header {
+            padding: 0 20px 20px;
+            border-bottom: 1px solid rgba(240, 185, 11, 0.1);
+            margin-bottom: 20px;
+        }
+        .sidebar-header h2 {
+            color: #f0b90b;
+            font-size: 18px;
+            margin: 0;
+            font-weight: 700;
+            text-shadow: 0 0 10px rgba(240, 185, 11, 0.5); /* Glow */
+        }
+        .nav-item {
+            padding: 12px 20px;
+            color: #b0b8db;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .nav-item:hover {
+            background: rgba(240, 185, 11, 0.1);
+            color: #f8d33a;
+        }
+        .nav-item.active {
+            background: rgba(240, 185, 11, 0.15);
+            color: #f0b90b;
+            border-left: 4px solid #f0b90b;
+            box-shadow: inset 10px 0 20px -10px rgba(240, 185, 11, 0.3); /* Shadow */
+        }
+        
+        /* Main content */
+        .main-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 25px;
+            background: transparent; /* Transparent */
+        }
+        .content-section {
+            display: none;
+        }
+        .content-section.active {
+            display: block;
+            animation: fadeInContent 0.6s ease-out; /* Animation */
+        }
+        @keyframes fadeInContent {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .container {
+            width: 100%;
+            margin: 0 auto;
+            background: rgba(22, 26, 30, 0.4); /* Semi-transparent */
+            backdrop-filter: blur(10px); /* Frosted glass */
+            padding: 25px;
+            border-radius: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            min-height: calc(100vh - 50px);
+            display: flex;
+            flex-direction: column;
+            border: 1px solid rgba(240, 185, 11, 0.15);
+        }
+        h1 {
+            text-align: center;
+            color: #f0b90b;
+            margin-bottom: 20px;
+            font-size: 28px;
+            font-weight: 800;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            /* Gradient text */
+            background: linear-gradient(to bottom, #f8d33a, #f0b90b);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 10px 20px rgba(240, 185, 11, 0.2);
+            filter: drop-shadow(0 0 8px rgba(240, 185, 11, 0.4));
+        }
+        .upload-section {
+            margin-bottom: 20px;
+            text-align: center;
+            padding: 30px;
+            border: 1px dashed rgba(240, 185, 11, 0.3);
+            background: rgba(240, 185, 11, 0.03);
+            border-radius: 15px;
+            color: #b0b8db;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+            transition: all 0.3s;
+        }
+        .upload-section:hover {
+            border-color: #f0b90b;
+            background: rgba(240, 185, 11, 0.06);
+        }
+        .params-panel {
+            margin-bottom: 20px;
+            padding: 18px 20px;
+            border: 1px solid rgba(240, 185, 11, 0.15);
+            background: rgba(240, 185, 11, 0.03);
+            border-radius: 15px;
+            color: #b0b8db;
+        }
+        .params-panel h3 {
+            margin: 0 0 14px 0;
+            color: #f0b90b;
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: 1px;
+        }
+        .params-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 12px 18px;
+            align-items: start;
+        }
+        .mc-params-grid {
+            grid-template-columns: 1fr;
+            gap: 12px;
+        }
+        .mc-desc-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 14px;
+        }
+        .param-item {
+            background: rgba(0, 0, 0, 0.18);
+            border: 1px solid rgba(240, 185, 11, 0.1);
+            border-radius: 12px;
+            padding: 12px;
+        }
+        .param-item-title {
+            color: #f8d33a;
+            font-weight: 700;
+            font-size: 13px;
+            margin-bottom: 8px;
+        }
+        .param-row {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 78px;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .param-row:last-child {
+            margin-bottom: 0;
+        }
+        .param-label {
+            color: #b0b8db;
+            font-size: 12px;
+            line-height: 1.3;
+            overflow-wrap: anywhere;
+        }
+        .param-input {
+            width: 100%;
+            color: #eaecef;
+            background: rgba(22, 26, 30, 0.45);
+            border: 1px solid rgba(240, 185, 11, 0.22);
+            padding: 8px 10px;
+            border-radius: 10px;
+            outline: none;
+            font-size: 13px;
+            box-sizing: border-box;
+        }
+        .param-input:focus {
+            border-color: rgba(240, 185, 11, 0.5);
+            box-shadow: 0 0 0 3px rgba(240, 185, 11, 0.08);
+        }
+        .params-actions {
+            margin-top: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+        }
+        .params-status {
+            color: #409eff;
+            font-weight: 700;
+            font-size: 12px;
+        }
+        .bt-upload-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 14px;
+            margin-bottom: 12px;
+        }
+        .bt-upload-grid .upload-section {
+            margin-bottom: 0;
+        }
+        #bt-fileInput, #bt-folderInput {
+            color: #eaecef;
+            background: rgba(240, 185, 11, 0.1);
+            border: 1px solid rgba(240, 185, 11, 0.2);
+            padding: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        #bt-fileInput:hover, #bt-folderInput:hover {
+            background: rgba(240, 185, 11, 0.15);
+            border-color: #f0b90b;
+        }
+        .bt-status {
+            text-align: center;
+            color: #b0b8db;
+            font-size: 13px;
+            margin: 0 0 16px 0;
+        }
+        .bt-summary {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            margin: 14px 0 18px 0;
+        }
+        .bt-kpi {
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid rgba(240, 185, 11, 0.12);
+            border-radius: 12px;
+            padding: 12px 14px;
+        }
+        .bt-kpi-label {
+            color: #b0b8db;
+            font-size: 12px;
+            margin-bottom: 6px;
+        }
+        .bt-kpi-value {
+            font-weight: 800;
+            font-size: 18px;
+            color: #f8d33a;
+            font-variant-numeric: tabular-nums;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+        }
+        .bt-table {
+            width: 100%;
+            border-collapse: collapse;
+            overflow: hidden;
+            border-radius: 12px;
+            border: 1px solid rgba(240, 185, 11, 0.12);
+            background: rgba(0, 0, 0, 0.2);
+        }
+        .bt-table th, .bt-table td {
+            padding: 10px 10px;
+            border-bottom: 1px solid rgba(240, 185, 11, 0.08);
+            text-align: left;
+            font-size: 13px;
+        }
+        .bt-table th {
+            color: #f0b90b;
+            font-weight: 700;
+            background: rgba(240, 185, 11, 0.05);
+        }
+        .bt-table td {
+            color: #eaecef;
+        }
+        .bt-mono {
+            font-variant-numeric: tabular-nums;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+        }
+        .bt-pos {
+            color: #f6465d;
+            font-weight: 800;
+        }
+        .bt-neg {
+            color: #0ecb81;
+            font-weight: 800;
+        }
+        .bt-muted {
+            color: #848e9c;
+        }
+        .risk-metrics-grid {
+            width: 100%;
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            margin-top: 10px;
+        }
+        .risk-metric {
+            background: rgba(0, 0, 0, 0.22);
+            border: 1px solid rgba(240, 185, 11, 0.12);
+            border-radius: 12px;
+            padding: 12px 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: 12px;
+        }
+        .risk-label {
+            color: #b0b8db;
+            font-size: 12px;
+            margin-bottom: 0;
+        }
+        .risk-value {
+            color: #eaecef;
+            font-weight: 800;
+            font-size: 15px;
+            font-variant-numeric: tabular-nums;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+        }
+        .bottom-controls {
+            margin-top: 25px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            padding: 25px;
+            background: rgba(240, 185, 11, 0.05);
+            border-radius: 15px;
+            border: 1px solid rgba(240, 185, 11, 0.1);
+            display: none;
+        }
+        .accuracy-panel {
+            font-size: 18px;
+            color: #f8d33a;
+            font-weight: bold;
+            padding: 12px 30px;
+            background: rgba(240, 185, 11, 0.1);
+            border-radius: 30px;
+            border: 1px solid rgba(240, 185, 11, 0.4);
+            box-shadow: 0 0 20px rgba(240, 185, 11, 0.15); /* Glow */
+        }
+        .btn-apply {
+            background: linear-gradient(135deg, #f0b90b, #d4a017);
+            color: #000;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(240, 185, 11, 0.3);
+        }
+        .btn-apply:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(240, 185, 11, 0.4);
+            filter: brightness(1.1);
+        }
+        #csvFile {
+            color: #eaecef;
+            background: rgba(240, 185, 11, 0.1);
+            border: 1px solid rgba(240, 185, 11, 0.2);
+            padding: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        #csvFile:hover {
+            background: rgba(240, 185, 11, 0.15);
+            border-color: #f0b90b;
+        }
+        #chart-container {
+            width: 100%;
+            flex: 1;
+            min-height: 450px;
+            margin-top: 15px;
+            border: 1px solid rgba(240, 185, 11, 0.1);
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 15px;
+            display: none;
+            overflow: hidden;
+        }
+        #status-grid-container {
+            width: 100%;
+            height: 250px;
+            margin-top: 15px;
+            border: 1px solid rgba(240, 185, 11, 0.1);
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 15px;
+            display: none;
+            overflow: hidden;
+        }
+        .slider-wrapper {
+            width: 90%;
+            margin: 5px auto;
+            padding: 2px 0;
+            display: none;
+            text-align: center;
+        }
+        #time-slider {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 6px; /* Track */
+            background: rgba(240, 185, 11, 0.1);
+            outline: none;
+            border-radius: 3px;
+        }
+        #time-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 80px;
+            height: 14px; /* Thumb */
+            background: #f0b90b;
+            cursor: pointer;
+            border-radius: 7px;
+            box-shadow: 0 0 12px rgba(240, 185, 11, 0.6);
+            transition: all 0.2s;
+        }
+        #time-slider::-webkit-slider-thumb:hover {
+            transform: scaleY(1.1);
+            background: #f8d33a;
+            box-shadow: 0 0 15px rgba(240, 185, 11, 0.8);
+        }
+        .info-panel {
+            margin-top: 25px;
+            padding: 25px;
+            background: rgba(240, 185, 11, 0.04);
+            backdrop-filter: blur(5px);
+            border-left: 4px solid #f0b90b;
+            border-radius: 10px;
+            border: 1px solid rgba(240, 185, 11, 0.1);
+            border-left-width: 4px;
+        }
+        .info-panel h3 {
+            color: #f0b90b;
+            margin-top: 0;
+            font-weight: 800;
+        }
+        .legend {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 40px;
+            border: 1px solid rgba(240, 185, 11, 0.1);
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            font-size: 13px;
+            color: #b0b8db;
+        }
+        .box {
+            width: 14px;
+            height: 14px;
+            margin-right: 10px;
+            border-radius: 3px;
+        }
+        .box-red { background-color: #f6465d; } /* Strong */
+        .box-yellow { background-color: #f0b90b; } /* Good */
+        .box-green { background-color: #0ecb81; } /* Weak */
+        .loading-tip {
+            text-align: center;
+            color: #474d57;
+            padding: 80px;
+            font-style: italic;
+            font-size: 18px;
+        }
+        /* Recommendation panel */
+        .recommendation-panel {
+            margin-top: 15px;
+            padding: 12px 20px;
+            border-radius: 12px;
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+            display: none; /* Hidden by default */
+            border: 1px solid rgba(240, 185, 11, 0.2);
+            animation: fadeIn 0.5s ease-in-out;
+            color: #f8d33a; /* Light yellow text */
+            background: rgba(240, 185, 11, 0.1);
+            backdrop-filter: blur(10px);
+            text-shadow: 0 0 10px rgba(240, 185, 11, 0.3);
+        }
+        .recommend-buy {
+            background: rgba(246, 70, 93, 0.15);
+            border-color: rgba(246, 70, 93, 0.4);
+            box-shadow: 0 0 15px rgba(246, 70, 93, 0.1);
+        }
+        .recommend-sell {
+            background: rgba(14, 203, 129, 0.15);
+            border-color: rgba(14, 203, 129, 0.4);
+            box-shadow: 0 0 15px rgba(14, 203, 129, 0.1);
+        }
+        .recommend-hold {
+            background: rgba(132, 142, 156, 0.15);
+            border-color: rgba(132, 142, 156, 0.4);
+        }
+        .recommend-label {
+            margin-right: 8px;
+            color: #f0b90b; /* Yellow label */
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h2>Stock Analytics</h2>
+        </div>
+        <div class="nav-item active" onclick="switchSection('dashboard')">
+            Forecast
+        </div>
+        <div class="nav-item" onclick="switchSection('batch-backtest')">
+            Batch Backtest
+        </div>
+        <div class="nav-item" onclick="switchSection('model-info')">
+            Model Details
+        </div>
+        <div class="nav-item" onclick="switchSection('param-optimization')">
+            Parameter Optimization
+        </div>
+        <div class="nav-item" onclick="switchSection('model-comparison')">
+            Model Comparison
+        </div>
+        <div class="nav-item" onclick="switchSection('discussion-conclusion')">
+            Discussion & Conclusion
+        </div>
+        <div class="nav-item" onclick="switchSection('references')">
+            References
+        </div>
+    </div>
+
+    <!-- Main content -->
+    <div class="main-content">
+        <!-- Forecast -->
+        <section id="dashboard" class="content-section active">
+            <div class="container">
+                <h1>Forecast</h1>
+                
+                <div class="upload-section">
+                    <div class="upload-controls">
+                        <p>Upload data (must include columns: Date, Open, High, Low, Close, Volume, Sector_Return)</p>
+                        <input type="file" id="csvFile" accept=".csv">
+                        <p id="parse-status" style="margin-top: 10px; color: #409eff; font-weight: bold;"></p>
+                    </div>
+                </div>
+
+                <div class="params-panel" id="params-panel">
+                    <h3>Tunable Parameters</h3>
+                    <div class="params-grid">
+                        <div class="param-item">
+                            <div class="param-item-title">Normalization Window (Days)</div>
+                            <div class="param-row">
+                                <div class="param-label">Range window</div>
+                                <input class="param-input" id="param-zw-choppy" type="number" min="5" max="300" step="1" value="41">
+                            </div>
+                            <div class="param-row">
+                                <div class="param-label">Trend window</div>
+                                <input class="param-input" id="param-zw-trend" type="number" min="5" max="300" step="1" value="93">
+                            </div>
+                        </div>
+
+                        <div class="param-item">
+                            <div class="param-item-title">Percentile Cutoff (%)</div>
+                            <div class="param-row">
+                                <div class="param-label">Trend</div>
+                                <input class="param-input" id="param-q-trend" type="number" min="1" max="99" step="1" value="74">
+                            </div>
+                            <div class="param-row">
+                                <div class="param-label">Money</div>
+                                <input class="param-input" id="param-q-money" type="number" min="1" max="99" step="1" value="64">
+                            </div>
+                            <div class="param-row">
+                                <div class="param-label">Sector</div>
+                                <input class="param-input" id="param-q-sector" type="number" min="1" max="99" step="1" value="56">
+                            </div>
+                            <div class="param-row">
+                                <div class="param-label">Volume-Price</div>
+                                <input class="param-input" id="param-q-vp" type="number" min="1" max="99" step="1" value="56">
+                            </div>
+                        </div>
+
+                        <div class="param-item">
+                            <div class="param-item-title">Chase/Risk Filters (%)</div>
+                            <div class="param-row">
+                                <div class="param-label">Chase filter (5D return cap)</div>
+                                <input class="param-input" id="param-chase-ret5" type="number" min="0" max="200" step="1" value="30">
+                            </div>
+                            <div class="param-row">
+                                <div class="param-label">Take profit (1D return)</div>
+                                <input class="param-input" id="param-take-profit" type="number" min="0" max="200" step="1" value="3">
+                            </div>
+                            <div class="param-row">
+                                <div class="param-label">Stop loss (1D drawdown)</div>
+                                <input class="param-input" id="param-stop-loss" type="number" min="0" max="200" step="1" value="12">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="params-actions">
+                        <button class="btn-apply" id="apply-params-btn" type="button">Apply Parameters</button>
+                        <span class="params-status" id="params-apply-status"></span>
+                    </div>
+                </div>
+
+                <div id="chart-placeholder" class="loading-tip">Upload data to render charts...</div>
+                <div id="recommendation-panel" class="recommendation-panel"></div>
+                <div id="chart-container"></div>
+                <div id="status-grid-container"></div>
+
+
+                <div class="slider-wrapper" id="slider-box">
+                    <input type="range" id="time-slider" min="0" value="0">
+                </div>
+
+                <div class="bottom-controls" id="bottom-controls-area">
+                    <div class="accuracy-panel" id="accuracy-display">
+                        Historical signal accuracy: --%
+                    </div>
+                    <div class="accuracy-panel" id="return-display" style="border-color: #0ecb81; color: #0ecb81; margin-top: 10px;">
+                        Estimated return: --%
+                    </div>
+                    <div class="bt-muted" style="margin-top: 10px; font-size: 12px; line-height: 1.6; text-align: center;">
+                        Historical signal accuracy = % of historical days where the model is bullish (signal=1) and Close &gt; Open (excludes the forecast day).
+                        Estimated return = a simplified backtest: enter at Open when signal switches to 1, exit at Open when it switches to 0, and close any remaining position at the final Close (no fees/slippage).
+                    </div>
+                    <div id="risk-metrics-grid" class="risk-metrics-grid">
+                        <div class="risk-metric">
+                            <div class="risk-label">Annualized Return</div>
+                            <div id="risk-annret" class="risk-value">--</div>
+                        </div>
+                        <div class="risk-metric">
+                            <div class="risk-label">Annualized Volatility</div>
+                            <div id="risk-annvol" class="risk-value">--</div>
+                        </div>
+                        <div class="risk-metric">
+                            <div class="risk-label">Sharpe (rf=0)</div>
+                            <div id="risk-sharpe" class="risk-value">--</div>
+                        </div>
+                        <div class="risk-metric">
+                            <div class="risk-label">Sortino (rf=0)</div>
+                            <div id="risk-sortino" class="risk-value">--</div>
+                        </div>
+                        <div class="risk-metric">
+                            <div class="risk-label">Calmar</div>
+                            <div id="risk-calmar" class="risk-value">--</div>
+                        </div>
+                        <div class="risk-metric">
+                            <div class="risk-label">Max Drawdown</div>
+                            <div id="risk-maxdd" class="risk-value">--</div>
+                        </div>
+                        <div class="risk-metric">
+                            <div class="risk-label">Profit Factor</div>
+                            <div id="risk-profitfactor" class="risk-value">--</div>
+                        </div>
+                        <div class="risk-metric">
+                            <div class="risk-label">Avg Holding Days</div>
+                            <div id="risk-holddays" class="risk-value">--</div>
+                        </div>
+                    </div>
+                    <div class="bt-muted" style="margin-top: 10px; font-size: 12px; line-height: 1.6; text-align: center;">
+                        Annualized Return/Volatility are computed from the daily equity curve (252 trading days/year). Sharpe/Sortino assume risk-free rate = 0.
+                        Calmar = annualized return / max drawdown. Profit Factor = sum of gains / sum of losses across trades. Avg Holding Days is the average holding period per trade.
+                    </div>
+                </div>
+
+                <div class="legend" id="legend-area" style="display: none;">
+                    <div class="legend-item"><div class="box box-red" style="background-color: #f6465d;"></div> <span>Bullish (Score=1)</span></div>
+                    <div class="legend-item"><div class="box box-green" style="background-color: #0ecb81;"></div> <span>Bearish (Score=0)</span></div>
+                    <div class="legend-item"><div class="box box-white" style="background-color: #ffffff; border: 1px solid rgba(240, 185, 11, 0.4);"></div> <span>Insufficient data (N/A)</span></div>
+                </div>
+            </div>
+        </section>
+
+        <section id="batch-backtest" class="content-section">
+            <div class="container">
+                <h1>Batch Backtest</h1>
+
+                <div class="bt-upload-grid">
+                    <div class="upload-section">
+                        <div class="upload-controls">
+                            <p>Upload CSV files (each file is a single stock)</p>
+                            <input id="bt-fileInput" type="file" accept=".csv" multiple>
+                        </div>
+                    </div>
+                    <div class="upload-section">
+                        <div class="upload-controls">
+                            <p>Upload a folder (CSV files inside)</p>
+                            <input id="bt-folderInput" type="file" webkitdirectory directory multiple>
+                        </div>
+                    </div>
+                </div>
+
+                <p id="bt-status" class="bt-status">Select multiple CSV files or a folder that contains CSV files.</p>
+
+                <div class="params-panel" id="bt-params-panel">
+                    <h3>Tunable Parameters</h3>
+                    <div class="params-grid">
+                        <div class="param-item">
+                            <div class="param-item-title">Normalization Window (Days)</div>
+                            <div class="param-row">
+                                <div class="param-label">Range window</div>
+                                <input class="param-input" id="bt-param-zw-choppy" type="number" min="5" max="300" step="1" value="41">
+                            </div>
+                            <div class="param-row">
+                                <div class="param-label">Trend window</div>
+                                <input class="param-input" id="bt-param-zw-trend" type="number" min="5" max="300" step="1" value="93">
+                            </div>
+                        </div>
+
+                        <div class="param-item">
+                            <div class="param-item-title">Percentile Cutoff (%)</div>
+                            <div class="param-row">
+                                <div class="param-label">Trend</div>
+                                <input class="param-input" id="bt-param-q-trend" type="number" min="1" max="99" step="1" value="74">
+                            </div>
+                            <div class="param-row">
+                                <div class="param-label">Money</div>
+                                <input class="param-input" id="bt-param-q-money" type="number" min="1" max="99" step="1" value="64">
+                            </div>
+                            <div class="param-row">
+                                <div class="param-label">Sector</div>
+                                <input class="param-input" id="bt-param-q-sector" type="number" min="1" max="99" step="1" value="56">
+                            </div>
+                            <div class="param-row">
+                                <div class="param-label">Volume-Price</div>
+                                <input class="param-input" id="bt-param-q-vp" type="number" min="1" max="99" step="1" value="56">
+                            </div>
+                        </div>
+
+                        <div class="param-item">
+                            <div class="param-item-title">Chase/Risk Filters (%)</div>
+                            <div class="param-row">
+                                <div class="param-label">Chase filter (5D return cap)</div>
+                                <input class="param-input" id="bt-param-chase-ret5" type="number" min="0" max="200" step="1" value="30">
+                            </div>
+                            <div class="param-row">
+                                <div class="param-label">Take profit (1D return)</div>
+                                <input class="param-input" id="bt-param-take-profit" type="number" min="0" max="200" step="1" value="3">
+                            </div>
+                            <div class="param-row">
+                                <div class="param-label">Stop loss (1D drawdown)</div>
+                                <input class="param-input" id="bt-param-stop-loss" type="number" min="0" max="200" step="1" value="12">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="params-actions">
+                        <button class="btn-apply" id="bt-apply-params-btn" type="button">Apply Parameters</button>
+                        <span class="params-status" id="bt-params-apply-status"></span>
+                    </div>
+                </div>
+
+                <div class="bt-summary">
+                    <div class="bt-kpi">
+                        <div class="bt-kpi-label">Avg. historical signal accuracy (simple average)</div>
+                        <div id="bt-avgAcc" class="bt-kpi-value">--%</div>
+                    </div>
+                    <div class="bt-kpi">
+                        <div class="bt-kpi-label">Avg. estimated return (simple average)</div>
+                        <div id="bt-avgRet" class="bt-kpi-value">--%</div>
+                    </div>
+                </div>
+
+                <table class="bt-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 34%;">File</th>
+                            <th style="width: 16%;">Signals</th>
+                            <th style="width: 25%;">Signal Accuracy</th>
+                            <th style="width: 25%;">Estimated Return</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bt-tbody">
+                        <tr>
+                            <td class="bt-muted" colspan="4">Waiting for files...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="model-comparison" class="content-section">
+            <div class="container">
+                <h1>Model Comparison</h1>
+
+                <div class="bt-upload-grid">
+                    <div class="upload-section">
+                        <div class="upload-controls">
+                            <p>Upload a single CSV file</p>
+                            <input type="file" id="comparison-csvFile" accept=".csv">
+                            <p id="comparison-parse-status" style="margin-top: 10px; color: #409eff; font-weight: bold;"></p>
+                        </div>
+                    </div>
+                    <div class="upload-section">
+                        <div class="upload-controls">
+                            <p>Upload a folder (compare across all CSV files inside)</p>
+                            <input id="comparison-folderInput" type="file" webkitdirectory directory multiple>
+                            <p id="comparison-folder-status" style="margin-top: 10px; color: #409eff; font-weight: bold;"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="params-panel" id="mc-params-panel">
+                    <h3>Tunable Parameters</h3>
+                    <div class="params-grid mc-params-grid">
+                        <div class="param-item">
+                            <div class="param-item-title">Four-Factor System</div>
+                            <div class="param-row">
+                                <div class="param-label">Normalization: range window (days)</div>
+                                <input class="param-input" id="mc-param-zw-choppy" type="number" min="5" max="300" step="1" value="41">
+                            </div>
+                            <div class="param-row">
+                                <div class="param-label">Normalization: trend window (days)</div>
+                                <input class="param-input" id="mc-param-zw-trend" type="number" min="5" max="300" step="1" value="93">
+                            </div>
+                            <div class="param-row">
+                                <div class="param-label">Percentile cutoff: Trend (%)</div>
+                                <input class="param-input" id="mc-param-q-trend" type="number" min="1" max="99" step="1" value="74">
+                            </div>
+                            <div class="param-row">
+                                <div class="param-label">Percentile cutoff: Money (%)</div>
+                                <input class="param-input" id="mc-param-q-money" type="number" min="1" max="99" step="1" value="64">
+                            </div>
+                            <div class="param-row">
+                                <div class="param-label">Percentile cutoff: Sector (%)</div>
+                                <input class="param-input" id="mc-param-q-sector" type="number" min="1" max="99" step="1" value="56">
+                            </div>
+                            <div class="param-row">
+                                <div class="param-label">Percentile cutoff: Volume-Price (%)</div>
+                                <input class="param-input" id="mc-param-q-vp" type="number" min="1" max="99" step="1" value="56">
+                            </div>
+                            <div class="param-row">
+                                <div class="param-label">Chase filter: 5D return cap (%)</div>
+                                <input class="param-input" id="mc-param-chase-ret5" type="number" min="0" max="200" step="1" value="30">
+                            </div>
+                            <div class="param-row">
+                                <div class="param-label">Take profit: 1D return (%)</div>
+                                <input class="param-input" id="mc-param-take-profit" type="number" min="0" max="200" step="1" value="3">
+                            </div>
+                            <div class="param-row">
+                                <div class="param-label">Stop loss: 1D drawdown (%)</div>
+                                <input class="param-input" id="mc-param-stop-loss" type="number" min="0" max="200" step="1" value="12">
+                            </div>
+                        </div>
+
+                        <div class="param-item">
+                            <div class="param-item-title">Lazy DCA</div>
+                            <div class="param-row">
+                                <div class="param-label">Investment day (0=Sun ... 6=Sat)</div>
+                                <input class="param-input" id="mc-param-dca-weekday" type="number" min="0" max="6" step="1" value="1">
+                            </div>
+                        </div>
+
+                        <div class="param-item">
+                            <div class="param-item-title">Grid Trading</div>
+                            <div class="param-row">
+                                <div class="param-label">Grid spacing (%)</div>
+                                <input class="param-input" id="mc-param-grid-spacing" type="number" min="0.1" max="50" step="1" value="5">
+                            </div>
+                        </div>
+
+                        <div class="param-item">
+                            <div class="param-item-title">MA Breakout</div>
+                            <div class="param-row">
+                                <div class="param-label">MA period (days)</div>
+                                <input class="param-input" id="mc-param-ma-period" type="number" min="2" max="400" step="1" value="20">
+                            </div>
+                        </div>
+
+                        <div class="param-item">
+                            <div class="param-item-title">Buy & Hold</div>
+                            <div class="param-row">
+                                <div class="param-label">Start offset (days)</div>
+                                <input class="param-input" id="mc-param-bh-offset" type="number" min="0" max="2000" step="1" value="0">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="params-actions">
+                        <button class="btn-apply" id="mc-apply-params-btn" type="button">Apply Parameters</button>
+                        <span class="params-status" id="mc-params-apply-status"></span>
+                    </div>
+                </div>
+
+                <div id="comparison-placeholder" class="loading-tip">Upload data to render comparison...</div>
+
+                <div style="display: none; margin-top: 25px;" id="comparison-charts">
+                    <div style="margin-bottom: 30px;" id="comparison-cumulative-wrap">
+                        <h3 style="color: #f0b90b; margin-bottom: 15px; text-align: center;">Cumulative Returns</h3>
+                        <div id="cumulative-returns-chart" style="width: 100%; height: 450px; border: 1px solid rgba(240, 185, 11, 0.1); background: rgba(0, 0, 0, 0.2); border-radius: 15px; overflow: hidden;"></div>
+                        <div id="comparison-folder-note" style="display: none; margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(240, 185, 11, 0.12); background: rgba(0, 0, 0, 0.18); color: #b0b8db; font-size: 12px; line-height: 1.6;"></div>
+                    </div>
+                    
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(450px, 1fr)); gap: 20px; margin-bottom: 30px;">
+                        <div>
+                            <h3 style="color: #f0b90b; margin-bottom: 15px; text-align: center;" id="comparison-return-title">Total Return Comparison</h3>
+                            <div id="total-return-chart" style="width: 100%; height: 300px; border: 1px solid rgba(240, 185, 11, 0.1); background: rgba(0, 0, 0, 0.2); border-radius: 15px; overflow: hidden;"></div>
+                        </div>
+                        <div>
+                            <h3 style="color: #f0b90b; margin-bottom: 15px; text-align: center;" id="comparison-dd-title">Maximum Drawdown Comparison</h3>
+                            <div id="max-drawdown-chart" style="width: 100%; height: 300px; border: 1px solid rgba(240, 185, 11, 0.1); background: rgba(0, 0, 0, 0.2); border-radius: 15px; overflow: hidden;"></div>
+                        </div>
+                    </div>
+
+                    <div style="margin-bottom: 25px;">
+                        <h3 style="color: #f0b90b; margin-bottom: 15px; text-align: center;" id="comparison-summary-title">Summary Table</h3>
+                        <table class="bt-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 30%;">Strategy</th>
+                                    <th style="width: 23%;">Total Return (%)</th>
+                                    <th style="width: 23%;">Max Drawdown (%)</th>
+                                    <th style="width: 24%;">Number of Trades</th>
+                                </tr>
+                            </thead>
+                            <tbody id="comparison-table-body">
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div style="margin-top: 40px; padding: 25px; background: rgba(240, 185, 11, 0.04); backdrop-filter: blur(5px); border-left: 4px solid #f0b90b; border-radius: 10px; border: 1px solid rgba(240, 185, 11, 0.1); border-left-width: 4px;">
+                        <h3 style="color: #f0b90b; margin-top: 0; margin-bottom: 25px; font-weight: 800;">Strategy Descriptions</h3>
+
+                        <div class="mc-desc-grid">
+                            <div class="param-item">
+                                <div class="param-item-title">Four-Factor System</div>
+                                <div class="param-label">Uses the same 4-factor scoring and filters as the Forecast tab (parameters above). Trades at next open using only information available up to the prior day.</div>
+                                <div class="param-label" style="margin-top: 8px;"><span class="bt-mono" id="mc-desc-fourfactor"></span></div>
+                            </div>
+
+                            <div class="param-item">
+                                <div class="param-item-title">Lazy DCA</div>
+                                <div class="param-label">A simple periodic entry baseline. It turns long on the chosen weekday and stays long afterwards.</div>
+                                <div class="param-label" style="margin-top: 8px;"><span class="bt-mono" id="mc-desc-dca"></span></div>
+                            </div>
+
+                            <div class="param-item">
+                                <div class="param-item-title">Grid Trading</div>
+                                <div class="param-label">A simplified grid baseline. It enters after a drop from an anchor price and exits after a rise from the anchor; the anchor is updated on each trade.</div>
+                                <div class="param-label" style="margin-top: 8px;"><span class="bt-mono" id="mc-desc-grid"></span></div>
+                            </div>
+
+                            <div class="param-item">
+                                <div class="param-item-title">MA Breakout</div>
+                                <div class="param-label">Trend-following baseline. Signal uses prev close vs prev MA, and trades on the next open to avoid look-ahead.</div>
+                                <div class="param-label" style="margin-top: 8px;"><span class="bt-mono" id="mc-desc-ma"></span></div>
+                            </div>
+
+                            <div class="param-item">
+                                <div class="param-item-title">Buy & Hold</div>
+                                <div class="param-label">Benchmark baseline. Stays long from the start offset day to the end.</div>
+                                <div class="param-label" style="margin-top: 8px;"><span class="bt-mono" id="mc-desc-bh"></span></div>
+                            </div>
+                        </div>
+
+                        <div style="margin-top: 14px;" class="param-label">Return calculation is aligned with Forecast: enter/exit at open, mark-to-market at close, no transaction costs.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Model -->
+        <section id="model-info" class="content-section">
+            <div class="container">
+                <div class="info-panel">
+                    <h3>Model Details</h3>
+                    
+                    <div style="margin-bottom: 25px;">
+                        <h4 style="color: #f0b90b; margin-bottom: 15px;">Core Factor Formulas</h4>
+                        
+                        <div style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 10px; margin-bottom: 15px;">
+                            <h5 style="color: #f8d33a; margin: 0 0 10px 0;">1. Trend</h5>
+                            <p style="font-size: 15px; margin: 5px 0;">$$Trend_{raw} = 0.6 \times Ret5_{prev} + 0.4 \times \frac{MA5_{prev} - MA20_{prev}}{MA20_{prev}}$$</p>
+                            <p style="font-size: 12px; color: #848e9c;">Note: combines 5-day return and moving-average momentum.</p>
+                            <div style="margin-top: 10px; color: #eaecef; font-size: 13px; line-height: 1.7;">
+                                <div style="color: #b0b8db; font-weight: 700; margin-bottom: 6px;">Interpretation</div>
+                                <div><strong>Variables:</strong> $Ret5_{prev}$ is the prior-day 5-trading-day cumulative return (short-term momentum). $MA5_{prev}$ and $MA20_{prev}$ are the prior-day 5-day and 20-day moving averages. The term $(MA5_{prev} - MA20_{prev})/MA20_{prev}$ is a normalized MA spread (a “bias” measure) that captures short-vs-mid trend structure.</div>
+                                <div style="margin-top: 6px;"><strong>Design:</strong> this is a weighted fusion of direct price momentum (0.6) and MA structure (0.4). Momentum provides sensitivity to trend onset, while MA bias helps confirm persistence and reduces single-indicator whipsaws.</div>
+                            </div>
+                        </div>
+
+                        <div style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 10px; margin-bottom: 15px;">
+                            <h5 style="color: #f8d33a; margin: 0 0 10px 0;">2. Money</h5>
+                            <p style="font-size: 15px; margin: 5px 0;">$$Money_{raw} = 0.7 \times VolRatio_{prev} + 0.3 \times \frac{High_{t-1} - Low_{t-1}}{Close_{t-1}}$$</p>
+                            <p style="font-size: 12px; color: #848e9c;">Note: quantifies volume ratio and daily range.</p>
+                            <div style="margin-top: 10px; color: #eaecef; font-size: 13px; line-height: 1.7;">
+                                <div style="color: #b0b8db; font-weight: 700; margin-bottom: 6px;">Interpretation</div>
+                                <div><strong>Variables:</strong> $VolRatio_{prev}$ is the prior-day volume relative to its recent baseline (implemented as $Volume_{prev}/MA_{20}(Volume)$). $(High_{t-1}-Low_{t-1})/Close_{t-1}$ is a normalized intraday range (amplitude) that measures realized price movement intensity.</div>
+                                <div style="margin-top: 6px;"><strong>Design:</strong> volume ratio (0.7) captures participation/flow intensity, while amplitude (0.3) checks whether the activity is “effective” in moving price. Together it favors active, liquid conditions where moves are more likely to be meaningful rather than noise.</div>
+                            </div>
+                        </div>
+
+                        <div style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 10px; margin-bottom: 15px;">
+                            <h5 style="color: #f8d33a; margin: 0 0 10px 0;">3. Sector</h5>
+                            <p style="font-size: 15px; margin: 5px 0;">$$Sector_{raw} = 0.5 \times SectorRet + 0.5 \times (StockRet1 - SectorRet)$$</p>
+                            <p style="font-size: 12px; color: #848e9c;">Note: balances sector trend and stock excess return (alpha).</p>
+                            <div style="margin-top: 10px; color: #eaecef; font-size: 13px; line-height: 1.7;">
+                                <div style="color: #b0b8db; font-weight: 700; margin-bottom: 6px;">Interpretation</div>
+                                <div><strong>Variables:</strong> $SectorRet$ is the sector’s daily return (beta / theme tailwind). $StockRet1$ is the stock’s daily return. The spread $(StockRet1 - SectorRet)$ is stock-specific excess return (“alpha”) relative to the sector.</div>
+                                <div style="margin-top: 6px;"><strong>Design:</strong> the 0.5/0.5 split deliberately balances sector momentum (avoid fighting the tape) and within-sector leadership (favor names that outperform their peers). This mitigates the weaknesses of pure-beta picking and pure-alpha picking.</div>
+                            </div>
+                        </div>
+
+                        <div style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 10px; margin-bottom: 15px;">
+                            <h5 style="color: #f8d33a; margin: 0 0 10px 0;">4. Volume-Price</h5>
+                            <p style="font-size: 15px; margin: 5px 0;">$$VP_{raw} = 0.6 \times (Volume_{t-1} \times Ret1) + 0.4 \times Pos5$$</p>
+                            <p style="font-size: 12px; color: #848e9c;">Note: combines price–volume co-movement and recent relative price position.</p>
+                            <div style="margin-top: 10px; color: #eaecef; font-size: 13px; line-height: 1.7;">
+                                <div style="color: #b0b8db; font-weight: 700; margin-bottom: 6px;">Interpretation</div>
+                                <div><strong>Variables:</strong> $Ret1$ is the stock’s one-day return. $Volume_{t-1} \\times Ret1$ acts as a signed price–volume co-movement proxy (higher volume amplifies the signal). $Pos5$ is the prior-day position within the recent 5-day range, implemented as $(Close_{prev}-Low_{5})/(High_{5}-Low_{5})$.</div>
+                                <div style="margin-top: 6px;"><strong>Design:</strong> the co-movement term (0.6) targets “volume-confirmed” moves, while $Pos5$ (0.4) adds context about short-term strength (high position + positive co-movement suggests continuation; low position + positive co-movement can signal early reversal strength).</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="margin-bottom: 25px;">
+                        <h4 style="color: #f0b90b; margin-bottom: 15px;">Decision System</h4>
+                        <ul style="color: #eaecef; font-size: 14px; line-height: 1.8;">
+                            <li><strong>Adaptive normalization:</strong> $Score = Z(Raw, w)$
+                                <br> &nbsp;&nbsp; - If $Volatility_{30d} < \theta_{vol}$, $w = w_{range}$ (ranging)
+                                <br> &nbsp;&nbsp; - If $Volatility_{30d} \ge \theta_{vol}$, $w = w_{trend}$ (trending)
+                            </li>
+                            <li><strong>Per-dimension scoring:</strong> if $Score > P_{q}$ (rolling percentile, window $N_{p}$), score 1; otherwise 0.</li>
+                            <li><strong>Final decision logic:</strong>
+                                <br> 1. If $Sector\_score = 0$ (weak sector), do not go long;
+                                <br> 2. If $\sum Score \ge 3$ (meets total score), bullish;
+                                <br> 3. <strong>Trade filters:</strong>
+                                <br> &nbsp;&nbsp; - <strong>Take profit / stop loss:</strong> if $Ret1_{t} \ge \theta_{tp}$ or $Ret1_{t} \le -\theta_{sl}$, automatically hold on day $t+1$;
+                                <br> &nbsp;&nbsp; - <strong>Chase filter:</strong> if $Ret5_{prev} > \theta_{chase}$, force no long;
+                                <br> 4. <strong>Purple resonance:</strong> the purple border indicates all four factors bullish simultaneously.
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div style="border-bottom: 1px solid #2b2f36; margin-bottom: 20px;"></div>
+
+                    <div style="margin-bottom: 25px;">
+                        <h4 style="color: #f0b90b; margin-bottom: 15px;">Tunable Parameters</h4>
+                        <p style="color: #eaecef; font-size: 14px; line-height: 1.8; margin: 0 0 10px 0;">
+                            The Forecast tab exposes key thresholds that control normalization, per-factor cutoffs, and trade filters. All percentage inputs are expressed in % (e.g., 15 means 15%).
+                        </p>
+                        <ul style="color: #eaecef; font-size: 14px; line-height: 1.8; margin: 0;">
+                            <li><strong>Normalization windows (Days):</strong> the Z-score lookback window $w$ switches by the 30-day volatility proxy. Lower values react faster but can be noisier; higher values are smoother but slower.</li>
+                            <li><strong>Percentile cutoff (%):</strong> Trend/Money/Sector/Volume-Price each uses its own rolling percentile threshold on the normalized score. Higher cutoffs yield fewer, stronger signals; lower cutoffs yield more signals.</li>
+                            <li><strong>Chase filter (5D return cap):</strong> blocks long signals when the prior 5-day return exceeds the cap, aiming to avoid buying into short-term spikes.</li>
+                            <li><strong>Take profit / stop loss:</strong> if the prior 1-day return hits either threshold, the model forces a hold on the next day to reduce whipsaws and gap risk.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="param-optimization" class="content-section">
+            <div class="container">
+                <h1>Parameter Optimization</h1>
+                <div class="info-panel">
+                    <h3>How It Works</h3>
+
+                    <div style="margin-bottom: 18px; color: #f8d33a; font-size: 13px; line-height: 1.7; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(240, 185, 11, 0.18); background: rgba(240, 185, 11, 0.06);">
+                        Note: the current default values of the model’s tunable parameters in this WebApp are the optimized values selected from the parameter optimization process.
+                    </div>
+
+                    <div style="margin-bottom: 18px; color: #eaecef; font-size: 14px; line-height: 1.8;">
+                        This project includes an Optuna-based optimizer script that searches the 9 tunable parameters used by the Four-Factor System.
+                        The script lives at <span class="bt-mono">parameter_optimization.py</span>.
+                    </div>
+
+                    <div style="margin-bottom: 18px; color: #b0b8db; font-size: 13px; line-height: 1.7;">
+                        <strong>Validation Protocol:</strong> the model is validated with a fixed 70/30 stock split (train/test), rolling walk-forward windows, strict no-look-ahead signal timing (use up to <span class="bt-mono">t-1</span>, execute at <span class="bt-mono">t</span> open), and evaluation via score/return/drawdown/accuracy/trade-count metrics.
+                    </div>
+
+                    <div style="margin-bottom: 18px;">
+                        <h4 style="color: #f0b90b; margin-bottom: 10px;">Runtime Flow</h4>
+                        <ul style="color: #eaecef; font-size: 14px; line-height: 1.8; margin: 0;">
+                            <li><strong>Data split (stocks):</strong> randomly shuffles all CSV files and splits into 70 stocks for training and 30 stocks for testing.</li>
+                            <li><strong>Signal generation:</strong> computes the Four-Factor long/flat signal using only information available up to the prior day.</li>
+                            <li><strong>Walk-forward scoring:</strong> evaluates the signal on rolling time windows per stock to reduce time overfitting.</li>
+                            <li><strong>Optimization:</strong> Optuna (TPE) proposes parameters; the objective returns the average walk-forward score across training stocks.</li>
+                            <li><strong>Final check:</strong> reports train vs test walk-forward metrics for the best parameter set.</li>
+                        </ul>
+                    </div>
+
+                    <div style="margin-bottom: 18px;">
+                        <h4 style="color: #f0b90b; margin-bottom: 10px;">Search Space (9 Parameters)</h4>
+                        <div style="color: #eaecef; font-size: 14px; line-height: 1.8;">
+                            Optuna searches the same 9 tunable parameters you expose in the WebApp (2 windows + 4 percentile cutoffs + 3 filters). The search ranges and step sizes are explicitly defined to keep the optimization stable.
+                        </div>
+                        <pre style="margin-top: 10px; padding: 14px; border-radius: 12px; border: 1px solid rgba(240, 185, 11, 0.12); background: rgba(0,0,0,0.22); overflow: auto;"><code class="bt-mono">def suggest_params(trial):
+    zw_choppy = trial.suggest_int("zw_choppy", 20, 120)
+    zw_trend  = trial.suggest_int("zw_trend", 30, 220)
+
+    q_trend  = trial.suggest_float("q_trend",  0.55, 0.95, step=0.01)
+    q_money  = trial.suggest_float("q_money",  0.55, 0.95, step=0.01)
+    q_sector = trial.suggest_float("q_sector", 0.55, 0.95, step=0.01)
+    q_vp     = trial.suggest_float("q_vp",     0.55, 0.95, step=0.01)
+
+    chase_ret5_max   = trial.suggest_float("chase_ret5_max",   0.05, 0.35, step=0.005)
+    take_profit_ret1 = trial.suggest_float("take_profit_ret1", 0.02, 0.12, step=0.005)
+    stop_loss_ret1   = trial.suggest_float("stop_loss_ret1",   0.01, 0.12, step=0.005)</code></pre>
+                    </div>
+
+                    <div style="margin-bottom: 18px;">
+                        <h4 style="color: #f0b90b; margin-bottom: 10px;">No Look-Ahead (Signal &amp; Trade Convention)</h4>
+                        <div style="color: #eaecef; font-size: 14px; line-height: 1.8;">
+                            The optimizer uses the same information timing as the Forecast tab: signals for day <span class="bt-mono">t</span> are computed from data up to <span class="bt-mono">t-1</span>, then trades are executed at the open of day <span class="bt-mono">t</span>.
+                        </div>
+                        <pre style="margin-top: 10px; padding: 14px; border-radius: 12px; border: 1px solid rgba(240, 185, 11, 0.12); background: rgba(0,0,0,0.22); overflow: auto;"><code class="bt-mono"># signal uses prior day (prev = t-1)
+prev = i - 1
+ret5  = close[prev] / close[prev - 5] - 1
+ma5   = mean(close[prev-4 : prev+1])
+ma20  = mean(close[prev-19: prev+1])
+
+# trade executes at open of day t
+if sig[t] == 1 and not pos:
+    entry = open[t]
+elif sig[t] == 0 and pos:
+    equity *= open[t] / entry</code></pre>
+                    </div>
+
+                    <div style="margin-bottom: 18px;">
+                        <h4 style="color: #f0b90b; margin-bottom: 10px;">Optimization Objective</h4>
+                        <div style="color: #eaecef; font-size: 14px; line-height: 1.8;">
+                            The optimizer maximizes a risk-adjusted score that blends return efficiency and signal accuracy. It penalizes strategies with too few trades, and penalizes negative-return configurations.
+                        </div>
+                        <pre style="margin-top: 10px; padding: 14px; border-radius: 12px; border: 1px solid rgba(240, 185, 11, 0.12); background: rgba(0,0,0,0.22); overflow: auto;"><code class="bt-mono">def safe_score(acc, ret, dd, trades):
+    if trades &lt; 5:
+        return -10.0
+    if ret &lt;= 0:
+        return ret - dd
+    profit_ratio = ret / (dd + 1e-6) if dd &gt; 0 else ret * 10
+    score = 0.7 * profit_ratio + 0.3 * acc
+    return np.clip(score, -10, 20)</code></pre>
+                    </div>
+
+                    <div style="margin-bottom: 18px;">
+                        <h4 style="color: #f0b90b; margin-bottom: 10px;">Walk-Forward (Anti-Overfitting)</h4>
+                        <ul style="color: #eaecef; font-size: 14px; line-height: 1.8; margin: 0;">
+                            <li><strong>Warm-up:</strong> ensures enough history for percentile thresholds, volatility lookback, and the max normalization window.</li>
+                            <li><strong>Rolling windows:</strong> evaluates performance on multiple 63-trading-day windows (step=63, window=63), then averages them.</li>
+                            <li><strong>Hold-out test:</strong> after optimization, evaluates the best parameters on 30 unseen stocks to estimate generalization.</li>
+                        </ul>
+                        <pre style="margin-top: 10px; padding: 14px; border-radius: 12px; border: 1px solid rgba(240, 185, 11, 0.12); background: rgba(0,0,0,0.22); overflow: auto;"><code class="bt-mono">def make_folds(n, zw_max):
+    warmup = PERCENTILE_WINDOW_DAYS + VOL_LOOKBACK_DAYS + zw_max + 10
+    if warmup &gt;= n - 10:
+        return []
+    step = 63
+    win = 63
+    folds = []
+    i = warmup
+    while i + win &lt;= n:
+        folds.append((i, i + win))
+        i += step
+    return folds</code></pre>
+                    </div>
+
+                    <div style="margin-bottom: 18px;">
+                        <h4 style="color: #f0b90b; margin-bottom: 10px;">Optuna Search Strategy</h4>
+                        <ul style="color: #eaecef; font-size: 14px; line-height: 1.8; margin: 0;">
+                            <li><strong>Two-stage search:</strong> runs 200 trials to find a good region, then continues with 800 more trials.</li>
+                            <li><strong>Warm start:</strong> takes the top trials from stage 1 and enqueues them into stage 2.</li>
+                            <li><strong>Pruning:</strong> stage 2 uses MedianPruner; trials that look unpromising early are stopped to save time.</li>
+                        </ul>
+                        <pre style="margin-top: 10px; padding: 14px; border-radius: 12px; border: 1px solid rgba(240, 185, 11, 0.12); background: rgba(0,0,0,0.22); overflow: auto;"><code class="bt-mono">study1.optimize(objective, n_trials=200, show_progress_bar=True)
+
+pruner = optuna.pruners.MedianPruner(n_startup_trials=50, n_warmup_steps=10)
+study2 = optuna.create_study(direction="maximize", sampler=sampler2, pruner=pruner)
+for t in warm_trials:
+    study2.enqueue_trial(t.params)
+study2.optimize(objective, n_trials=800, show_progress_bar=True)</code></pre>
+                    </div>
+
+                    <div style="margin-bottom: 18px;">
+                        <h4 style="color: #f0b90b; margin-bottom: 10px;">Reproducibility</h4>
+                        <ul style="color: #eaecef; font-size: 14px; line-height: 1.8; margin: 0;">
+                            <li><strong>Random seed:</strong> controls the file shuffle and Optuna’s sampler randomness.</li>
+                            <li><strong>Fixed split size:</strong> uses exactly 70 training stocks and 30 test stocks (first 100 after shuffle).</li>
+                        </ul>
+                        <pre style="margin-top: 10px; padding: 14px; border-radius: 12px; border: 1px solid rgba(240, 185, 11, 0.12); background: rgba(0,0,0,0.22); overflow: auto;"><code class="bt-mono">RANDOM_SEED = 42
+TRAIN_STOCKS = 70
+TEST_STOCKS = 30
+
+rng = np.random.default_rng(RANDOM_SEED)
+rng.shuffle(paths)
+train_paths = paths[:TRAIN_STOCKS]
+test_paths  = paths[TRAIN_STOCKS:TRAIN_STOCKS + TEST_STOCKS]</code></pre>
+                    </div>
+
+                    <div style="margin-bottom: 18px;">
+                        <h4 style="color: #f0b90b; margin-bottom: 10px;">Interpreting Train vs Test</h4>
+                        <ul style="color: #eaecef; font-size: 14px; line-height: 1.8; margin: 0;">
+                            <li><strong>Train &gt;&gt; Test:</strong> a common outcome in hyperparameter tuning. It does not mean the code is wrong, but it is a warning sign that the parameter set may not generalize well beyond the training stock set or market conditions.</li>
+                            <li><strong>Score gaps can be driven by return vs drawdown:</strong> the objective uses a return-to-drawdown component, so even when accuracy and trade counts are similar, small changes in <span class="bt-mono">ret_mean</span> and <span class="bt-mono">dd_mean</span> across walk-forward windows can create large score differences.</li>
+                            <li><strong>Robustness check:</strong> treat the test metrics as the primary acceptance criterion. For higher confidence, rerun with different random seeds (different 70/30 stock splits) and prefer parameter sets that keep the test score consistently positive with stable trade counts.</li>
+                        </ul>
+                    </div>
+
+                    <div>
+                        <h4 style="color: #f0b90b; margin-bottom: 10px;">Common Failure Modes</h4>
+                        <ul style="color: #eaecef; font-size: 14px; line-height: 1.8; margin: 0;">
+                            <li><strong>Too few trades:</strong> “good” return/accuracy from a handful of signals is unstable; the score clamps such trials.</li>
+                            <li><strong>Data filtering:</strong> missing columns / invalid dates reduce usable samples and can bias results if many files are skipped.</li>
+                            <li><strong>Transaction costs:</strong> the optimizer uses the same simplified execution as Forecast (open-to-open); real costs can reduce performance.</li>
+                            <li><strong>Regime dependence:</strong> a parameter set may be strong on certain market conditions and weaker elsewhere; walk-forward helps but cannot eliminate this.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="discussion-conclusion" class="content-section">
+            <div class="container">
+                <h1>Discussion &amp; Conclusion</h1>
+                <div class="info-panel">
+                    <h3>Problem Addressed</h3>
+                    <ul style="color: #eaecef; font-size: 14px; line-height: 1.8; margin: 0;">
+                        <li><strong>Single-signal fragility:</strong> relying on one indicator (pure momentum, pure MA, pure volume) tends to break under regime shifts and produces unstable signals.</li>
+                        <li><strong>Context-aware selection:</strong> a stock-level signal is often misleading without sector context and without distinguishing “real” participation from noise.</li>
+                        <li><strong>Actionable execution:</strong> signals must be computed using information available up to the prior day and traded at the next open to avoid look-ahead.</li>
+                    </ul>
+
+                    <div style="border-bottom: 1px solid #2b2f36; margin: 20px 0;"></div>
+
+                    <h3>Conclusion</h3>
+                    <p style="color: #eaecef; font-size: 14px; line-height: 1.8; margin: 0;">
+                        Across the 100-stock batch comparison, the Four-Factor System delivers the best average total return while maintaining the lowest maximum drawdown among the compared baselines. This suggests that combining multi-source evidence (trend, money, sector, volume-price) with conservative trade filters improves robustness relative to single-factor or mechanical baselines.
+                    </p>
+
+                    <div style="margin-top: 18px;">
+                        <h4 style="color: #f0b90b; margin-bottom: 10px;">Batch Comparison Snapshot (Averages across 100 stocks)</h4>
+                        <table class="bt-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 34%;">Strategy</th>
+                                    <th style="width: 22%;">Avg. Total Return</th>
+                                    <th style="width: 22%;">Avg. Max Drawdown</th>
+                                    <th style="width: 22%;">Avg. Trades</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>Four-Factor System</td>
+                                    <td class="bt-mono">10.85%</td>
+                                    <td class="bt-mono">17.41%</td>
+                                    <td class="bt-mono">155</td>
+                                </tr>
+                                <tr>
+                                    <td>Lazy DCA</td>
+                                    <td class="bt-mono">6.39%</td>
+                                    <td class="bt-mono">41.47%</td>
+                                    <td class="bt-mono">1</td>
+                                </tr>
+                                <tr>
+                                    <td>Grid Trading</td>
+                                    <td class="bt-mono">6.54%</td>
+                                    <td class="bt-mono">27.67%</td>
+                                    <td class="bt-mono">6</td>
+                                </tr>
+                                <tr>
+                                    <td>MA Breakout</td>
+                                    <td class="bt-mono">2.61%</td>
+                                    <td class="bt-mono">30.69%</td>
+                                    <td class="bt-mono">83</td>
+                                </tr>
+                                <tr>
+                                    <td>Buy &amp; Hold</td>
+                                    <td class="bt-mono">7.22%</td>
+                                    <td class="bt-mono">41.49%</td>
+                                    <td class="bt-mono">1</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        
+                    </div>
+
+                    <div style="border-bottom: 1px solid #2b2f36; margin: 20px 0;"></div>
+
+                    <h3>Why It Can Outperform Baselines</h3>
+                    <ul style="color: #eaecef; font-size: 14px; line-height: 1.8; margin: 0;">
+                        <li><strong>Multi-evidence confirmation:</strong> a long signal requires agreement across multiple dimensions, reducing false positives from any single noisy driver.</li>
+                        <li><strong>Sector gating:</strong> the strategy explicitly blocks longs when sector strength is weak, avoiding many “good-looking” stocks in bad tape.</li>
+                        <li><strong>Participation + structure:</strong> volume/volatility and volume-price co-movement help distinguish “active” moves from drift.</li>
+                        <li><strong>Conservative filters:</strong> chase, take-profit, and stop-loss filters reduce buying into short-term spikes and mitigate whipsaws.</li>
+                    </ul>
+
+                    <div style="margin-top: 18px;">
+                        <h4 style="color: #f0b90b; margin-bottom: 10px;">How This Model Differs From the Four Baselines</h4>
+                        <ul style="color: #eaecef; font-size: 14px; line-height: 1.8; margin: 0;">
+                            <li><strong>vs. Buy &amp; Hold:</strong> Buy &amp; Hold is always-long exposure; it earns market drift but fully absorbs drawdowns. The Four-Factor System is conditional: it stays flat when evidence is weak (especially when sector strength is weak) and re-enters only when multiple dimensions align.</li>
+                            <li><strong>vs. Lazy DCA:</strong> DCA is schedule-driven and ignores price/volume/sector conditions. In this project’s comparison it behaves like “eventually always-long,” so it inherits large drawdowns. The Four-Factor System is signal-driven and uses risk filters to avoid chasing short-term spikes.</li>
+                            <li><strong>vs. MA Breakout:</strong> MA Breakout uses a single trend proxy (prev close vs prev MA). It can be late in choppy regimes and can whipsaw. The Four-Factor System augments trend with participation (money + volume-price) and context (sector), which helps reject weak or noisy breakouts.</li>
+                            <li><strong>vs. Grid Trading:</strong> Grid is a mechanical mean-reversion rule based on price distance from an anchor; it does not distinguish a healthy pullback from a breakdown. The Four-Factor System uses multi-factor confirmation and sector gating, aiming to participate in higher-quality momentum rather than purely exploiting oscillations.</li>
+                        </ul>
+                    </div>
+
+                    <div style="border-bottom: 1px solid #2b2f36; margin: 20px 0;"></div>
+
+                    <h3>Constraints</h3>
+                    <ul style="color: #eaecef; font-size: 14px; line-height: 1.8; margin: 0;">
+                        <li><strong>Execution realism:</strong> current evaluation ignores transaction costs, slippage, and limit-up/limit-down constraints.</li>
+                        <li><strong>Daily bars only:</strong> intraday dynamics and microstructure are not modeled; trades assume open execution.</li>
+                        <li><strong>Data requirements:</strong> needs consistent OHLCV and sector return columns; short histories may be skipped due to warm-up windows.</li>
+                        <li><strong>Equal-weight aggregation:</strong> batch comparisons average metrics across stocks, which may differ from portfolio-weighted performance.</li>
+                        <li><strong>Dataset composition:</strong> the 100-stock dataset is concentrated in relatively stable sectors (e.g., financials, consumer, manufacturing, healthcare, utilities). As a result, the optimized parameters may be better calibrated for these sector characteristics and may require re-validation or re-tuning for more volatile themes.</li>
+                    </ul>
+
+                    <div style="border-bottom: 1px solid #2b2f36; margin: 20px 0;"></div>
+
+                    <h3>Strengths</h3>
+                    <ul style="color: #eaecef; font-size: 14px; line-height: 1.8; margin: 0;">
+                        <li><strong>Robustness:</strong> multi-factor confirmation tends to be less regime-fragile than a single technical trigger.</li>
+                        <li><strong>Risk control:</strong> lower average drawdown in the batch comparison indicates better downside containment.</li>
+                        <li><strong>Interpretability:</strong> each factor maps to an intuitive market hypothesis (trend, flow, sector tailwind, volume-price resonance).</li>
+                    </ul>
+
+                    <div style="margin-top: 18px;">
+                        <h3>Weaknesses</h3>
+                        <ul style="color: #eaecef; font-size: 14px; line-height: 1.8; margin: 0;">
+                            <li><strong>Parameter sensitivity:</strong> percentile cutoffs and filters can materially change trade frequency and performance.</li>
+                            <li><strong>Possible under-trading in fast trends:</strong> strict confirmation can miss early trend legs compared with aggressive momentum/MA systems.</li>
+                            <li><strong>Regime dependence:</strong> performance can vary across market environments; walk-forward and hold-out testing reduce but do not remove this risk.</li>
+                        </ul>
+                    </div>
+
+                    <div style="margin-top: 18px;">
+                        <h3>Scope Clarification</h3>
+                        <ul style="color: #eaecef; font-size: 14px; line-height: 1.8; margin: 0;">
+                            <li><strong>Baseline models are intentionally simplified:</strong> in this project, comparison models are implemented as lightweight, transparent baselines (especially DCA/Grid variants), not as full production-grade portfolio engines.</li>
+                            <li><strong>Reason for this choice:</strong> the design intentionally prioritizes isolating and demonstrating the core contribution of the proposed Four-Factor framework (problem solved, risk/return behavior, and robustness) rather than maximizing engineering complexity in every baseline.</li>
+                            <li><strong>Interpretation principle:</strong> comparison outcomes should be read as directional evidence of relative behavior (return-risk profile and drawdown control), not as a claim that each baseline is represented in its most advanced institutional implementation.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="references" class="content-section">
+            <div class="container">
+                <div class="info-panel">
+                    <h3>References</h3>
+                    <div style="color: #eaecef; font-size: 14px; line-height: 1.8; margin: 0;">
+                        <div>[1] Jegadeesh, N., &amp; Titman, S. (1993). Returns to Buying Winners and Selling Losers: Implications for Stock Market Efficiency. <em>The Journal of Finance</em>, 48(1), 65–91.</div>
+                        <div>[2] Karpoff, J. M. (1987). The Relation between Price Changes and Trading Volume: A Survey. <em>Journal of Financial and Quantitative Analysis</em>, 22(1), 109–126.</div>
+                        <div>[3] Moskowitz, T. J., &amp; Grinblatt, M. (1999). Do Industries Explain Momentum? <em>The Journal of Finance</em>, 54(4), 1249-1290.</div>
+                        <div>[4] Murphy, J. J. (1999). <em>Technical Analysis of the Financial Markets</em>.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        let mainChart = null;
+        let factorChart = null;
+        let currentRawData = null;
+        const PARAMS = {
+            normalization: {
+                choppyWindowDays: 41,
+                trendWindowDays: 93,
+                volThreshold: 0.05,
+                volLookbackDays: 30
+            },
+            percentiles: {
+                trend: 0.74,
+                money: 0.64,
+                sector: 0.56,
+                vp: 0.56,
+                windowDays: 120
+            },
+            filters: {
+                chaseRet5Max: 0.30,
+                takeProfitRet1: 0.03,
+                stopLossRet1: 0.12
+            }
+        };
+        const MC_PARAMS = {
+            dca: { weekday: 1 },
+            grid: { spacing: 0.05 },
+            ma: { period: 20 },
+            buyHold: { startOffsetDays: 0 }
+        };
+
+        let mcLastSingleData = null;
+        let mcLastSingleLabel = '';
+        let mcLastFolderFiles = [];
+        let mcIsRunning = false;
+
+        function clampNumber(n, min, max) {
+            if (!Number.isFinite(n)) return min;
+            return Math.min(max, Math.max(min, n));
+        }
+
+        function formatNumberUpTo2(v) {
+            const n = Number(v);
+            if (!Number.isFinite(n)) return '0';
+            return n.toFixed(2).replace(/\.?0+$/, '');
+        }
+
+        function formatPctFixed(v, digits = 2) {
+            const n = Number(v);
+            if (!Number.isFinite(n)) return '--';
+            return `${n.toFixed(digits)}%`;
+        }
+
+        function formatNumFixed(v, digits = 2) {
+            const n = Number(v);
+            if (!Number.isFinite(n)) return '--';
+            return n.toFixed(digits);
+        }
+
+        function computeRiskMetricsFromSignals(opens, closes, signals) {
+            const n = Math.min(opens.length, closes.length, signals.length);
+            if (n < 3) return null;
+
+            let cap = 1.0;
+            let pos = false;
+            let entry = 0;
+            let entryIdx = 0;
+            let peak = 1.0;
+            let maxDD = 0.0;
+            const equityCurve = [];
+            const trades = [];
+
+            for (let i = 0; i < n; i++) {
+                const sig = Number(signals[i] || 0);
+                const open = Number(opens[i]);
+                const close = Number(closes[i]);
+                if (!Number.isFinite(open) || !Number.isFinite(close)) continue;
+
+                if (sig === 1 && !pos) {
+                    pos = true;
+                    entry = open;
+                    entryIdx = i;
+                } else if (sig === 0 && pos) {
+                    const r = open / (entry || 1) - 1;
+                    trades.push({ r, days: i - entryIdx });
+                    cap *= (open / (entry || 1));
+                    pos = false;
+                    entry = 0;
+                }
+
+                const markCap = pos ? cap * (close / (entry || 1)) : cap;
+                equityCurve.push(markCap);
+                if (markCap > peak) peak = markCap;
+                const dd = peak > 0 ? (peak - markCap) / peak : 0;
+                if (dd > maxDD) maxDD = dd;
+            }
+
+            if (pos && equityCurve.length) {
+                const lastClose = Number(closes[n - 1]);
+                const r = lastClose / (entry || 1) - 1;
+                trades.push({ r, days: (n - 1) - entryIdx });
+                cap *= (lastClose / (entry || 1));
+            }
+
+            if (equityCurve.length < 3) return null;
+
+            const dailyRets = [];
+            for (let i = 1; i < equityCurve.length; i++) {
+                const prev = equityCurve[i - 1];
+                const cur = equityCurve[i];
+                if (prev > 0 && Number.isFinite(cur)) {
+                    dailyRets.push(cur / prev - 1);
+                }
+            }
+            if (dailyRets.length < 2) return null;
+
+            const mean = dailyRets.reduce((a, b) => a + b, 0) / dailyRets.length;
+            const variance = dailyRets.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / dailyRets.length;
+            const dailyVol = Math.sqrt(variance);
+            const annVol = dailyVol * Math.sqrt(252);
+
+            const years = equityCurve.length / 252;
+            const annRet = years > 0 ? Math.pow(cap, 1 / years) - 1 : 0;
+
+            const sharpe = annVol > 0 ? annRet / annVol : null;
+            const neg = dailyRets.filter(r => r < 0);
+            const downVar = neg.length ? neg.reduce((a, b) => a + b * b, 0) / neg.length : 0;
+            const downDev = Math.sqrt(downVar) * Math.sqrt(252);
+            const sortino = downDev > 0 ? annRet / downDev : null;
+            const calmar = maxDD > 0 ? annRet / maxDD : null;
+
+            const winRate = trades.length ? (trades.filter(t => t.r > 0).length / trades.length) : null;
+            const gains = trades.reduce((a, t) => a + (t.r > 0 ? t.r : 0), 0);
+            const losses = trades.reduce((a, t) => a + (t.r < 0 ? -t.r : 0), 0);
+            const profitFactor = losses > 0 ? (gains / losses) : (gains > 0 ? Infinity : null);
+            const avgHold = trades.length ? (trades.reduce((a, t) => a + t.days, 0) / trades.length) : null;
+
+            return {
+                annRet,
+                annVol,
+                sharpe,
+                sortino,
+                calmar,
+                maxDD,
+                winRate,
+                profitFactor,
+                avgHold
+            };
+        }
+
+        function applyParamsFromUI() {
+            const zwChoppy = clampNumber(parseInt(document.getElementById('param-zw-choppy').value, 10), 5, 300);
+            const zwTrend = clampNumber(parseInt(document.getElementById('param-zw-trend').value, 10), 5, 300);
+
+            const qTrend = clampNumber(Number(document.getElementById('param-q-trend').value), 1, 99) / 100;
+            const qMoney = clampNumber(Number(document.getElementById('param-q-money').value), 1, 99) / 100;
+            const qSector = clampNumber(Number(document.getElementById('param-q-sector').value), 1, 99) / 100;
+            const qVp = clampNumber(Number(document.getElementById('param-q-vp').value), 1, 99) / 100;
+
+            const chaseRet5Max = clampNumber(Number(document.getElementById('param-chase-ret5').value), 0, 200) / 100;
+            const takeProfitRet1 = clampNumber(Number(document.getElementById('param-take-profit').value), 0, 200) / 100;
+            const stopLossRet1 = clampNumber(Number(document.getElementById('param-stop-loss').value), 0, 200) / 100;
+
+            PARAMS.normalization.choppyWindowDays = zwChoppy;
+            PARAMS.normalization.trendWindowDays = zwTrend;
+            PARAMS.percentiles.trend = qTrend;
+            PARAMS.percentiles.money = qMoney;
+            PARAMS.percentiles.sector = qSector;
+            PARAMS.percentiles.vp = qVp;
+            PARAMS.filters.chaseRet5Max = chaseRet5Max;
+            PARAMS.filters.takeProfitRet1 = takeProfitRet1;
+            PARAMS.filters.stopLossRet1 = stopLossRet1;
+
+            document.getElementById('param-zw-choppy').value = String(zwChoppy);
+            document.getElementById('param-zw-trend').value = String(zwTrend);
+            document.getElementById('param-q-trend').value = formatNumberUpTo2(qTrend * 100);
+            document.getElementById('param-q-money').value = formatNumberUpTo2(qMoney * 100);
+            document.getElementById('param-q-sector').value = formatNumberUpTo2(qSector * 100);
+            document.getElementById('param-q-vp').value = formatNumberUpTo2(qVp * 100);
+            document.getElementById('param-chase-ret5').value = formatNumberUpTo2(chaseRet5Max * 100);
+            document.getElementById('param-take-profit').value = formatNumberUpTo2(takeProfitRet1 * 100);
+            document.getElementById('param-stop-loss').value = formatNumberUpTo2(stopLossRet1 * 100);
+            syncBatchParamsUIFromParams();
+
+            const statusEl = document.getElementById('params-apply-status');
+            if (!currentRawData) {
+                statusEl.innerText = 'Saved. Will take effect after upload.';
+                return;
+            }
+
+            statusEl.innerText = 'Applied. Recalculating...';
+            const parseStatusEl = document.getElementById('parse-status');
+            if (parseStatusEl) parseStatusEl.innerText = 'Parameters updated. Recalculating...';
+            try {
+                processAndRender(currentRawData);
+                statusEl.innerText = 'Parameters applied';
+                if (parseStatusEl) parseStatusEl.innerText = 'Done!';
+            } catch (err) {
+                console.error(err);
+                statusEl.innerText = 'Failed to apply parameters';
+                if (parseStatusEl) parseStatusEl.innerText = 'Error';
+            }
+        }
+
+        let btLastFiles = [];
+        let btIsRunning = false;
+
+        function syncMainParamsUIFromParams() {
+            const elZwChoppy = document.getElementById('param-zw-choppy');
+            if (elZwChoppy) elZwChoppy.value = String(PARAMS.normalization.choppyWindowDays);
+            const elZwTrend = document.getElementById('param-zw-trend');
+            if (elZwTrend) elZwTrend.value = String(PARAMS.normalization.trendWindowDays);
+
+            const elQT = document.getElementById('param-q-trend');
+            if (elQT) elQT.value = formatNumberUpTo2(PARAMS.percentiles.trend * 100);
+            const elQM = document.getElementById('param-q-money');
+            if (elQM) elQM.value = formatNumberUpTo2(PARAMS.percentiles.money * 100);
+            const elQS = document.getElementById('param-q-sector');
+            if (elQS) elQS.value = formatNumberUpTo2(PARAMS.percentiles.sector * 100);
+            const elQV = document.getElementById('param-q-vp');
+            if (elQV) elQV.value = formatNumberUpTo2(PARAMS.percentiles.vp * 100);
+
+            const elChase = document.getElementById('param-chase-ret5');
+            if (elChase) elChase.value = formatNumberUpTo2(PARAMS.filters.chaseRet5Max * 100);
+            const elTp = document.getElementById('param-take-profit');
+            if (elTp) elTp.value = formatNumberUpTo2(PARAMS.filters.takeProfitRet1 * 100);
+            const elSl = document.getElementById('param-stop-loss');
+            if (elSl) elSl.value = formatNumberUpTo2(PARAMS.filters.stopLossRet1 * 100);
+        }
+
+        function syncBatchParamsUIFromParams() {
+            const elZwChoppy = document.getElementById('bt-param-zw-choppy');
+            if (elZwChoppy) elZwChoppy.value = String(PARAMS.normalization.choppyWindowDays);
+            const elZwTrend = document.getElementById('bt-param-zw-trend');
+            if (elZwTrend) elZwTrend.value = String(PARAMS.normalization.trendWindowDays);
+
+            const elQT = document.getElementById('bt-param-q-trend');
+            if (elQT) elQT.value = formatNumberUpTo2(PARAMS.percentiles.trend * 100);
+            const elQM = document.getElementById('bt-param-q-money');
+            if (elQM) elQM.value = formatNumberUpTo2(PARAMS.percentiles.money * 100);
+            const elQS = document.getElementById('bt-param-q-sector');
+            if (elQS) elQS.value = formatNumberUpTo2(PARAMS.percentiles.sector * 100);
+            const elQV = document.getElementById('bt-param-q-vp');
+            if (elQV) elQV.value = formatNumberUpTo2(PARAMS.percentiles.vp * 100);
+
+            const elChase = document.getElementById('bt-param-chase-ret5');
+            if (elChase) elChase.value = formatNumberUpTo2(PARAMS.filters.chaseRet5Max * 100);
+            const elTp = document.getElementById('bt-param-take-profit');
+            if (elTp) elTp.value = formatNumberUpTo2(PARAMS.filters.takeProfitRet1 * 100);
+            const elSl = document.getElementById('bt-param-stop-loss');
+            if (elSl) elSl.value = formatNumberUpTo2(PARAMS.filters.stopLossRet1 * 100);
+        }
+
+        function syncComparisonParamsUIFromParams() {
+            const elZwChoppy = document.getElementById('mc-param-zw-choppy');
+            if (elZwChoppy) elZwChoppy.value = String(PARAMS.normalization.choppyWindowDays);
+            const elZwTrend = document.getElementById('mc-param-zw-trend');
+            if (elZwTrend) elZwTrend.value = String(PARAMS.normalization.trendWindowDays);
+
+            const elQT = document.getElementById('mc-param-q-trend');
+            if (elQT) elQT.value = formatNumberUpTo2(PARAMS.percentiles.trend * 100);
+            const elQM = document.getElementById('mc-param-q-money');
+            if (elQM) elQM.value = formatNumberUpTo2(PARAMS.percentiles.money * 100);
+            const elQS = document.getElementById('mc-param-q-sector');
+            if (elQS) elQS.value = formatNumberUpTo2(PARAMS.percentiles.sector * 100);
+            const elQV = document.getElementById('mc-param-q-vp');
+            if (elQV) elQV.value = formatNumberUpTo2(PARAMS.percentiles.vp * 100);
+
+            const elChase = document.getElementById('mc-param-chase-ret5');
+            if (elChase) elChase.value = formatNumberUpTo2(PARAMS.filters.chaseRet5Max * 100);
+            const elTp = document.getElementById('mc-param-take-profit');
+            if (elTp) elTp.value = formatNumberUpTo2(PARAMS.filters.takeProfitRet1 * 100);
+            const elSl = document.getElementById('mc-param-stop-loss');
+            if (elSl) elSl.value = formatNumberUpTo2(PARAMS.filters.stopLossRet1 * 100);
+
+            const elDcaW = document.getElementById('mc-param-dca-weekday');
+            if (elDcaW) elDcaW.value = String(MC_PARAMS.dca.weekday);
+            const elGrid = document.getElementById('mc-param-grid-spacing');
+            if (elGrid) elGrid.value = formatNumberUpTo2(MC_PARAMS.grid.spacing * 100);
+            const elMa = document.getElementById('mc-param-ma-period');
+            if (elMa) elMa.value = String(MC_PARAMS.ma.period);
+            const elBh = document.getElementById('mc-param-bh-offset');
+            if (elBh) elBh.value = String(MC_PARAMS.buyHold.startOffsetDays);
+        }
+
+        function btApplyParamsFromUI() {
+            const zwChoppy = clampNumber(parseInt(document.getElementById('bt-param-zw-choppy').value, 10), 5, 300);
+            const zwTrend = clampNumber(parseInt(document.getElementById('bt-param-zw-trend').value, 10), 5, 300);
+
+            const qTrend = clampNumber(Number(document.getElementById('bt-param-q-trend').value), 1, 99) / 100;
+            const qMoney = clampNumber(Number(document.getElementById('bt-param-q-money').value), 1, 99) / 100;
+            const qSector = clampNumber(Number(document.getElementById('bt-param-q-sector').value), 1, 99) / 100;
+            const qVp = clampNumber(Number(document.getElementById('bt-param-q-vp').value), 1, 99) / 100;
+
+            const chaseRet5Max = clampNumber(Number(document.getElementById('bt-param-chase-ret5').value), 0, 200) / 100;
+            const takeProfitRet1 = clampNumber(Number(document.getElementById('bt-param-take-profit').value), 0, 200) / 100;
+            const stopLossRet1 = clampNumber(Number(document.getElementById('bt-param-stop-loss').value), 0, 200) / 100;
+
+            PARAMS.normalization.choppyWindowDays = zwChoppy;
+            PARAMS.normalization.trendWindowDays = zwTrend;
+            PARAMS.percentiles.trend = qTrend;
+            PARAMS.percentiles.money = qMoney;
+            PARAMS.percentiles.sector = qSector;
+            PARAMS.percentiles.vp = qVp;
+            PARAMS.filters.chaseRet5Max = chaseRet5Max;
+            PARAMS.filters.takeProfitRet1 = takeProfitRet1;
+            PARAMS.filters.stopLossRet1 = stopLossRet1;
+
+            syncMainParamsUIFromParams();
+            syncBatchParamsUIFromParams();
+
+            const statusEl = document.getElementById('bt-params-apply-status');
+            if (btIsRunning) {
+                statusEl.innerText = 'Busy. Please wait...';
+                return;
+            }
+            if (!btLastFiles.length) {
+                statusEl.innerText = 'Saved. Select files to run.';
+                return;
+            }
+            statusEl.innerText = 'Applied. Re-running...';
+            btIsRunning = true;
+            btHandleFiles(btLastFiles).then(() => {
+                statusEl.innerText = 'Parameters applied';
+            }).catch(() => {
+                statusEl.innerText = 'Failed to apply parameters';
+            }).finally(() => {
+                btIsRunning = false;
+            });
+
+            if (currentRawData) {
+                try { processAndRender(currentRawData); } catch (err) { console.error(err); }
+            }
+        }
+
+        function mcApplyParamsFromUI() {
+            const zwChoppy = clampNumber(parseInt(document.getElementById('mc-param-zw-choppy').value, 10), 5, 300);
+            const zwTrend = clampNumber(parseInt(document.getElementById('mc-param-zw-trend').value, 10), 5, 300);
+
+            const qTrend = clampNumber(Number(document.getElementById('mc-param-q-trend').value), 1, 99) / 100;
+            const qMoney = clampNumber(Number(document.getElementById('mc-param-q-money').value), 1, 99) / 100;
+            const qSector = clampNumber(Number(document.getElementById('mc-param-q-sector').value), 1, 99) / 100;
+            const qVp = clampNumber(Number(document.getElementById('mc-param-q-vp').value), 1, 99) / 100;
+
+            const chaseRet5Max = clampNumber(Number(document.getElementById('mc-param-chase-ret5').value), 0, 200) / 100;
+            const takeProfitRet1 = clampNumber(Number(document.getElementById('mc-param-take-profit').value), 0, 200) / 100;
+            const stopLossRet1 = clampNumber(Number(document.getElementById('mc-param-stop-loss').value), 0, 200) / 100;
+
+            const dcaWeekday = clampNumber(parseInt(document.getElementById('mc-param-dca-weekday').value, 10), 0, 6);
+            const gridSpacing = clampNumber(Number(document.getElementById('mc-param-grid-spacing').value), 0.1, 50) / 100;
+            const maPeriod = clampNumber(parseInt(document.getElementById('mc-param-ma-period').value, 10), 2, 400);
+            const bhOffset = clampNumber(parseInt(document.getElementById('mc-param-bh-offset').value, 10), 0, 2000);
+
+            PARAMS.normalization.choppyWindowDays = zwChoppy;
+            PARAMS.normalization.trendWindowDays = zwTrend;
+            PARAMS.percentiles.trend = qTrend;
+            PARAMS.percentiles.money = qMoney;
+            PARAMS.percentiles.sector = qSector;
+            PARAMS.percentiles.vp = qVp;
+            PARAMS.filters.chaseRet5Max = chaseRet5Max;
+            PARAMS.filters.takeProfitRet1 = takeProfitRet1;
+            PARAMS.filters.stopLossRet1 = stopLossRet1;
+
+            MC_PARAMS.dca.weekday = dcaWeekday;
+            MC_PARAMS.grid.spacing = gridSpacing;
+            MC_PARAMS.ma.period = maPeriod;
+            MC_PARAMS.buyHold.startOffsetDays = bhOffset;
+
+            syncMainParamsUIFromParams();
+            syncBatchParamsUIFromParams();
+            syncComparisonParamsUIFromParams();
+            mcRenderStrategyParamsTable();
+
+            const statusEl = document.getElementById('mc-params-apply-status');
+            statusEl.innerText = 'Parameters applied';
+
+            if (currentRawData) {
+                try { processAndRender(currentRawData); } catch (err) { console.error(err); }
+            }
+            if (mcLastSingleData) {
+                try { mcRunModelComparisonFromData(mcLastSingleData, mcLastSingleLabel || 'single file'); } catch (err) { console.error(err); }
+            } else if (mcLastFolderFiles.length) {
+                mcRunFolderComparison(mcLastFolderFiles).catch(err => console.error(err));
+            }
+        }
+
+        function btRollingP(arr, n, p) {
+            return arr.map((_, i) => {
+                const sub = arr.slice(Math.max(0, i - n + 1), i + 1);
+                const valid = sub.filter(v => v !== null);
+                if (valid.length < n) return null;
+                const s = [...valid].sort((a, b) => a - b);
+                const idx = Math.floor(s.length * p);
+                return s[Math.min(idx, s.length - 1)];
+            });
+        }
+
+        function btSingleZ(arr, n) {
+            if (arr.length < n) return null;
+            const s = arr.slice(-n);
+            const m = s.reduce((a, b) => a + b, 0) / s.length;
+            const d = Math.sqrt(s.reduce((a, b) => a + Math.pow(b - m, 2), 0) / s.length);
+            return d ? (arr[arr.length - 1] - m) / d : 0;
+        }
+
+        function btNormalizeDateValue(v) {
+            if (v == null) return null;
+            const s = String(v).trim();
+            if (!s) return null;
+            const d = new Date(s.replace(/-/g, '/'));
+            if (!isNaN(d.getTime())) return d.getTime();
+            return null;
+        }
+
+        function btComputeMetrics(rawRows) {
+            const rows = rawRows
+                .filter(r => r && r.Date != null && r.Close != null && r.Open != null && r.High != null && r.Low != null && r.Volume != null)
+                .map(r => ({
+                    Date: r.Date,
+                    __ts: btNormalizeDateValue(r.Date),
+                    Open: Number(r.Open),
+                    High: Number(r.High),
+                    Low: Number(r.Low),
+                    Close: Number(r.Close),
+                    Volume: Number(r.Volume),
+                    Sector_Return: Number(r.Sector_Return || 0)
+                }))
+                .filter(r => Number.isFinite(r.Open) && Number.isFinite(r.High) && Number.isFinite(r.Low) && Number.isFinite(r.Close) && Number.isFinite(r.Volume))
+                .sort((a, b) => (a.__ts == null || b.__ts == null) ? 0 : (a.__ts - b.__ts));
+
+            if (rows.length < 160) {
+                return { signals: 0, accuracy: 0, estReturn: 0, reason: 'Insufficient data' };
+            }
+
+            const opens = rows.map(r => r.Open);
+            const closes = rows.map(r => r.Close);
+            const highs = rows.map(r => r.High);
+            const lows = rows.map(r => r.Low);
+            const volumes = rows.map(r => r.Volume);
+            const sectorReturns = rows.map(r => r.Sector_Return);
+
+            const raw = { trend: [], money: [], sector: [], vp: [] };
+            for (let i = 0; i < rows.length; i++) {
+                const prev = i - 1;
+                if (prev < 0) {
+                    raw.trend.push(0); raw.money.push(0); raw.sector.push(0); raw.vp.push(0);
+                    continue;
+                }
+
+                const ret5 = prev >= 5 ? (closes[prev] / closes[prev - 5] - 1) : 0;
+                const ma5 = prev >= 4 ? (closes.slice(prev - 4, prev + 1).reduce((a, b) => a + b, 0) / 5) : closes[prev];
+                const ma20 = prev >= 19 ? (closes.slice(prev - 19, prev + 1).reduce((a, b) => a + b, 0) / 20) : closes[prev];
+                raw.trend.push(0.6 * ret5 + 0.4 * (ma5 - ma20) / (ma20 || 1));
+
+                const volMa20 = prev >= 19 ? (volumes.slice(prev - 19, prev + 1).reduce((a, b) => a + b, 0) / 20) : volumes[prev];
+                const volRatio = volumes[prev] / (volMa20 || 1);
+                const amp = (highs[prev] - lows[prev]) / (closes[prev] || 1);
+                raw.money.push(0.7 * volRatio + 0.3 * amp);
+
+                const stockRet1 = prev >= 1 ? (closes[prev] / closes[prev - 1] - 1) : 0;
+                raw.sector.push(0.5 * sectorReturns[prev] + 0.5 * (stockRet1 - sectorReturns[prev]));
+
+                const ret1 = prev >= 1 ? (closes[prev] / closes[prev - 1] - 1) : 0;
+                let r5 = highs[prev] - lows[prev], minL5 = lows[prev];
+                if (prev >= 4) {
+                    r5 = Math.max(...highs.slice(prev - 4, prev + 1)) - Math.min(...lows.slice(prev - 4, prev + 1));
+                    minL5 = Math.min(...lows.slice(prev - 4, prev + 1));
+                }
+                const pos5 = (closes[prev] - minL5) / (r5 || 1);
+                raw.vp.push(0.6 * (volumes[prev] * ret1) + 0.4 * pos5);
+            }
+
+            const pw = PARAMS.percentiles.windowDays;
+            const scores = { trend: [], money: [], sector: [], vp: [] };
+            for (let i = 0; i < rows.length; i++) {
+                let vol30 = 0;
+                if (i >= PARAMS.normalization.volLookbackDays) {
+                    let sumV = 0;
+                    for (let j = i - PARAMS.normalization.volLookbackDays; j < i; j++) sumV += (highs[j] - lows[j]) / (closes[j] || 1);
+                    vol30 = sumV / PARAMS.normalization.volLookbackDays;
+                }
+                const zw = (vol30 < PARAMS.normalization.volThreshold) ? PARAMS.normalization.choppyWindowDays : PARAMS.normalization.trendWindowDays;
+                scores.trend.push(btSingleZ(raw.trend.slice(0, i + 1), zw));
+                scores.money.push(btSingleZ(raw.money.slice(0, i + 1), zw));
+                scores.sector.push(btSingleZ(raw.sector.slice(0, i + 1), zw));
+                scores.vp.push(btSingleZ(raw.vp.slice(0, i + 1), zw));
+            }
+
+            const pCut = {
+                trend: btRollingP(scores.trend, pw, PARAMS.percentiles.trend),
+                money: btRollingP(scores.money, pw, PARAMS.percentiles.money),
+                sector: btRollingP(scores.sector, pw, PARAMS.percentiles.sector),
+                vp: btRollingP(scores.vp, pw, PARAMS.percentiles.vp)
+            };
+
+            const final = [];
+            for (let i = 0; i < rows.length; i++) {
+                const prev = i - 1;
+                if (prev < 0) { final.push(0); continue; }
+                const sT = scores.trend[i], sM = scores.money[i], sS = scores.sector[i], sV = scores.vp[i];
+                if (sT === null || sM === null || sS === null || sV === null || pCut.trend[i] === null || pCut.money[i] === null || pCut.sector[i] === null || pCut.vp[i] === null) { final.push(0); continue; }
+
+                const scT = sT > pCut.trend[i] ? 1 : 0;
+                const scM = sM > pCut.money[i] ? 1 : 0;
+                const scS = sS > pCut.sector[i] ? 1 : 0;
+                const scV = sV > pCut.vp[i] ? 1 : 0;
+
+                const total = scT + scM + scS + scV;
+                const ret5prev = prev >= 5 ? (closes[prev] / closes[prev - 5] - 1) : 0;
+                const ret1prev = prev >= 1 ? (closes[prev] / closes[prev - 1] - 1) : 0;
+
+                let res = 0;
+                if (scS === 1 && total >= 3 && ret5prev <= PARAMS.filters.chaseRet5Max) {
+                    res = 1;
+                    if (ret1prev >= PARAMS.filters.takeProfitRet1 || ret1prev <= -PARAMS.filters.stopLossRet1) res = 0;
+                }
+                final.push(res);
+            }
+
+            let signals = 0, hits = 0;
+            for (let i = 1; i < final.length; i++) {
+                if (final[i] === 1) {
+                    signals++;
+                    if (closes[i] > opens[i]) hits++;
+                }
+            }
+
+            let cap = 1.0, pos = false, entry = 0;
+            for (let i = 1; i < final.length; i++) {
+                if (final[i] === 1 && !pos) { pos = true; entry = opens[i]; }
+                else if (final[i] === 0 && pos) { pos = false; cap *= (opens[i] / entry); }
+            }
+            if (pos) cap *= (closes[closes.length - 1] / entry);
+
+            const accuracy = signals ? (hits / signals * 100) : 0;
+            const estReturn = (cap - 1) * 100;
+            return { signals, accuracy, estReturn };
+        }
+
+        function btParseCsvFile(file) {
+            return new Promise((resolve, reject) => {
+                Papa.parse(file, {
+                    header: true,
+                    dynamicTyping: true,
+                    skipEmptyLines: true,
+                    complete: (results) => resolve(results.data || []),
+                    error: (err) => reject(err)
+                });
+            });
+        }
+
+        function btFormatPct(v) {
+            if (!Number.isFinite(v)) return '--%';
+            return `${v.toFixed(2)}%`;
+        }
+
+        function btRenderTable(rows) {
+            const tbody = document.getElementById('bt-tbody');
+            if (!rows.length) {
+                tbody.innerHTML = `<tr><td class="bt-muted" colspan="4">No results to display</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = rows.map(r => {
+                const retClass = r.estReturn >= 0 ? 'bt-pos' : 'bt-neg';
+                const reason = r.reason ? ` <span class="bt-muted">(${r.reason})</span>` : '';
+                return `
+                    <tr>
+                        <td title="${r.name}">${r.name}${reason}</td>
+                        <td class="bt-mono">${r.signals}</td>
+                        <td class="bt-mono">${btFormatPct(r.accuracy)}</td>
+                        <td class="bt-mono ${retClass}">${btFormatPct(r.estReturn)}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function btRenderSummary(rows) {
+            const valid = rows.filter(r => !r.reason);
+            const avgAcc = valid.length ? (valid.reduce((a, r) => a + r.accuracy, 0) / valid.length) : 0;
+            const avgRet = valid.length ? (valid.reduce((a, r) => a + r.estReturn, 0) / valid.length) : 0;
+            document.getElementById('bt-avgAcc').innerText = valid.length ? btFormatPct(avgAcc) : '--%';
+            document.getElementById('bt-avgRet').innerText = valid.length ? btFormatPct(avgRet) : '--%';
+        }
+
+        async function btHandleFiles(files) {
+            const status = document.getElementById('bt-status');
+            status.innerText = `Parsing ${files.length} files...`;
+            const results = [];
+            for (let i = 0; i < files.length; i++) {
+                const f = files[i];
+                status.innerText = `Processing: ${f.name} (${i + 1}/${files.length})`;
+                try {
+                    const data = await btParseCsvFile(f);
+                    const m = btComputeMetrics(data);
+                    results.push({ name: f.name, ...m });
+                } catch (e) {
+                    results.push({ name: f.name, signals: 0, accuracy: 0, estReturn: 0, reason: 'Parse failed' });
+                }
+            }
+            status.innerText = `Done: ${results.length} files.`;
+            btRenderTable(results);
+            btRenderSummary(results);
+        }
+
+        let mcCumulativeChart = null;
+        let mcTotalReturnChart = null;
+        let mcMaxDrawdownChart = null;
+
+        function mcParseCsvFile(file) {
+            return new Promise((resolve, reject) => {
+                Papa.parse(file, {
+                    header: true,
+                    dynamicTyping: true,
+                    skipEmptyLines: true,
+                    complete: (results) => resolve(results.data || []),
+                    error: (err) => reject(err)
+                });
+            });
+        }
+
+        function mcNormalizeDateValue(v) {
+            if (v == null) return null;
+            const s = String(v).trim();
+            if (!s) return null;
+            const d = new Date(s.replace(/-/g, '/'));
+            if (!isNaN(d.getTime())) return d.getTime();
+            return null;
+        }
+
+        function mcPrepareData(rawRows) {
+            const data = rawRows
+                .filter(row => row && row.Date != null && row.Open != null && row.High != null && row.Low != null && row.Close != null && row.Volume != null)
+                .map(row => ({
+                    date: String(row.Date),
+                    __ts: mcNormalizeDateValue(row.Date),
+                    open: Number(row.Open),
+                    high: Number(row.High),
+                    low: Number(row.Low),
+                    close: Number(row.Close),
+                    volume: Number(row.Volume),
+                    sectorReturn: Number(row.Sector_Return || 0)
+                }))
+                .filter(r =>
+                    r.__ts != null &&
+                    Number.isFinite(r.open) &&
+                    Number.isFinite(r.high) &&
+                    Number.isFinite(r.low) &&
+                    Number.isFinite(r.close) &&
+                    Number.isFinite(r.volume)
+                )
+                .sort((a, b) => a.__ts - b.__ts);
+
+            if (data.length < 150) {
+                throw new Error('Insufficient data');
+            }
+
+            return data;
+        }
+
+        function mcCalculateMaxDrawdown(equityCurve) {
+            let peak = equityCurve[0];
+            let maxDrawdown = 0;
+            for (let i = 1; i < equityCurve.length; i++) {
+                if (equityCurve[i] > peak) peak = equityCurve[i];
+                const drawdown = (peak - equityCurve[i]) / peak * 100;
+                if (drawdown > maxDrawdown) maxDrawdown = drawdown;
+            }
+            return maxDrawdown;
+        }
+
+        function mcBacktestLikeForecast(data, signals, initialCapital = 100000) {
+            const opens = data.map(d => d.open);
+            const closes = data.map(d => d.close);
+            let cap = 1.0;
+            let pos = false;
+            let entry = 0;
+            let trades = 0;
+            const equityCurve = [];
+
+            for (let i = 0; i < data.length; i++) {
+                const signal = Number(signals[i] || 0);
+                const open = opens[i];
+                const close = closes[i];
+                if (signal === 1 && !pos) {
+                    pos = true;
+                    entry = open;
+                    trades++;
+                } else if (signal === 0 && pos) {
+                    cap *= (open / (entry || 1));
+                    pos = false;
+                    entry = 0;
+                    trades++;
+                }
+                const markCap = pos ? cap * (close / (entry || 1)) : cap;
+                equityCurve.push(markCap * initialCapital);
+            }
+
+            if (pos) {
+                cap *= (closes[closes.length - 1] / (entry || 1));
+            }
+
+            const totalReturn = (cap - 1) * 100;
+            const maxDrawdown = mcCalculateMaxDrawdown(equityCurve);
+            return { equityCurve, totalReturn, maxDrawdown, trades };
+        }
+
+        function mcRunFourFactorStrategy(data, initialCapital = 100000) {
+            const closes = data.map(d => d.close);
+            const highs = data.map(d => d.high);
+            const lows = data.map(d => d.low);
+            const volumes = data.map(d => d.volume);
+            const sectorReturns = data.map(d => d.sectorReturn);
+
+            const rawTrend = [], rawMoney = [], rawSector = [], rawVp = [];
+            for (let i = 0; i < data.length; i++) {
+                const prev = i - 1;
+                if (prev < 0) {
+                    rawTrend.push(0); rawMoney.push(0); rawSector.push(0); rawVp.push(0);
+                    continue;
+                }
+                const ret5 = prev >= 5 ? (closes[prev] / closes[prev - 5] - 1) : 0;
+                const ma5 = prev >= 4 ? closes.slice(prev - 4, prev + 1).reduce((a, b) => a + b, 0) / 5 : closes[prev];
+                const ma20 = prev >= 19 ? closes.slice(prev - 19, prev + 1).reduce((a, b) => a + b, 0) / 20 : closes[prev];
+                rawTrend.push(0.6 * ret5 + 0.4 * (ma5 - ma20) / (ma20 || 1));
+
+                const volMa20 = prev >= 19 ? volumes.slice(prev - 19, prev + 1).reduce((a, b) => a + b, 0) / 20 : volumes[prev];
+                const volRatio = volumes[prev] / (volMa20 || 1);
+                const amp = (highs[prev] - lows[prev]) / (closes[prev] || 1);
+                rawMoney.push(0.7 * volRatio + 0.3 * amp);
+
+                const stockRet1 = prev >= 1 ? (closes[prev] / closes[prev - 1] - 1) : 0;
+                rawSector.push(0.5 * sectorReturns[prev] + 0.5 * (stockRet1 - sectorReturns[prev]));
+
+                const ret1 = prev >= 1 ? (closes[prev] / closes[prev - 1] - 1) : 0;
+                let range5 = highs[prev] - lows[prev];
+                let minL5 = lows[prev];
+                if (prev >= 4) {
+                    range5 = Math.max(...highs.slice(prev - 4, prev + 1)) - Math.min(...lows.slice(prev - 4, prev + 1));
+                    minL5 = Math.min(...lows.slice(prev - 4, prev + 1));
+                }
+                const pos5 = (closes[prev] - minL5) / (range5 || 1);
+                rawVp.push(0.6 * (volumes[prev] * ret1) + 0.4 * pos5);
+            }
+
+            const pw = PARAMS.percentiles.windowDays;
+            const scores = { trend: [], money: [], sector: [], vp: [] };
+            for (let i = 0; i < data.length; i++) {
+                let vol30 = 0;
+                if (i >= PARAMS.normalization.volLookbackDays) {
+                    let sumV = 0;
+                    for (let j = i - PARAMS.normalization.volLookbackDays; j < i; j++) {
+                        sumV += (highs[j] - lows[j]) / (closes[j] || 1);
+                    }
+                    vol30 = sumV / PARAMS.normalization.volLookbackDays;
+                }
+                const zw = (vol30 < PARAMS.normalization.volThreshold) ? PARAMS.normalization.choppyWindowDays : PARAMS.normalization.trendWindowDays;
+                scores.trend.push(singleZ(rawTrend.slice(0, i + 1), zw));
+                scores.money.push(singleZ(rawMoney.slice(0, i + 1), zw));
+                scores.sector.push(singleZ(rawSector.slice(0, i + 1), zw));
+                scores.vp.push(singleZ(rawVp.slice(0, i + 1), zw));
+            }
+
+            const pCut = {
+                trend: rollingP(scores.trend, pw, PARAMS.percentiles.trend),
+                money: rollingP(scores.money, pw, PARAMS.percentiles.money),
+                sector: rollingP(scores.sector, pw, PARAMS.percentiles.sector),
+                vp: rollingP(scores.vp, pw, PARAMS.percentiles.vp)
+            };
+
+            const signals = [];
+            for (let i = 0; i < data.length; i++) {
+                const prev = i - 1;
+                if (prev < 0) { signals.push(0); continue; }
+                const sT = scores.trend[i], sM = scores.money[i], sS = scores.sector[i], sV = scores.vp[i];
+                if (sT === null || sM === null || sS === null || sV === null || pCut.trend[i] === null || pCut.money[i] === null || pCut.sector[i] === null || pCut.vp[i] === null) {
+                    signals.push(0);
+                    continue;
+                }
+
+                const scT = sT > pCut.trend[i] ? 1 : 0;
+                const scM = sM > pCut.money[i] ? 1 : 0;
+                const scS = sS > pCut.sector[i] ? 1 : 0;
+                const scV = sV > pCut.vp[i] ? 1 : 0;
+                const total = scT + scM + scS + scV;
+
+                const ret5prev = prev >= 5 ? (closes[prev] / closes[prev - 5] - 1) : 0;
+                const ret1prev = prev >= 1 ? (closes[prev] / closes[prev - 1] - 1) : 0;
+
+                let res = 0;
+                if (scS === 1 && total >= 3 && ret5prev <= PARAMS.filters.chaseRet5Max) {
+                    res = 1;
+                    if (ret1prev >= PARAMS.filters.takeProfitRet1 || ret1prev <= -PARAMS.filters.stopLossRet1) res = 0;
+                }
+                signals.push(res);
+            }
+
+            return mcBacktestLikeForecast(data, signals, initialCapital);
+        }
+
+        function mcRunDCAStrategy(data, initialCapital = 100000) {
+            const signals = [];
+            let long = false;
+            for (let i = 0; i < data.length; i++) {
+                const date = new Date(data[i].date);
+                const isInvestDay = date.getDay() === MC_PARAMS.dca.weekday;
+                if (isInvestDay) {
+                    long = true;
+                }
+                signals.push(long ? 1 : 0);
+            }
+            return mcBacktestLikeForecast(data, signals, initialCapital);
+        }
+
+        function mcRunGridStrategy(data, initialCapital = 100000) {
+            const gridSpacing = MC_PARAMS.grid.spacing;
+            const signals = [];
+            let anchor = data[0].open;
+            let long = false;
+            for (let i = 0; i < data.length; i++) {
+                const price = data[i].open;
+                if (!long && price <= anchor * (1 - gridSpacing)) {
+                    long = true;
+                    anchor = price;
+                } else if (long && price >= anchor * (1 + gridSpacing)) {
+                    long = false;
+                    anchor = price;
+                }
+                signals.push(long ? 1 : 0);
+            }
+            return mcBacktestLikeForecast(data, signals, initialCapital);
+        }
+
+        function mcRunMAStrategy(data, initialCapital = 100000) {
+            const maPeriod = MC_PARAMS.ma.period;
+            const closes = data.map(d => d.close);
+
+            const maValues = [];
+            for (let i = 0; i < data.length; i++) {
+                if (i < maPeriod - 1) {
+                    maValues.push(null);
+                    continue;
+                }
+                const sum = closes.slice(i - maPeriod + 1, i + 1).reduce((a, b) => a + b, 0);
+                maValues.push(sum / maPeriod);
+            }
+
+            const signals = [];
+            for (let i = 0; i < data.length; i++) {
+                const prev = i - 1;
+                if (prev < 0 || maValues[prev] === null) {
+                    signals.push(0);
+                    continue;
+                }
+                signals.push(closes[prev] > maValues[prev] ? 1 : 0);
+            }
+            return mcBacktestLikeForecast(data, signals, initialCapital);
+        }
+
+        function mcRunBuyHoldStrategy(data, initialCapital = 100000) {
+            const offset = Math.min(Math.max(0, MC_PARAMS.buyHold.startOffsetDays), data.length);
+            const signals = data.map((_, i) => (i >= offset ? 1 : 0));
+            return mcBacktestLikeForecast(data, signals, initialCapital);
+        }
+
+        function mcRenderComparisonCharts(data, results) {
+            const dates = data.map(d => d.date);
+            const series = results.map(r => ({
+                name: r.name,
+                type: 'line',
+                data: r.equityCurve.map(v => ((v / 100000 - 1) * 100).toFixed(2)),
+                smooth: true,
+                showSymbol: false
+            }));
+
+            const cumDom = document.getElementById('cumulative-returns-chart');
+            const retDom = document.getElementById('total-return-chart');
+            const ddDom = document.getElementById('max-drawdown-chart');
+            if (!cumDom || !retDom || !ddDom) return;
+
+            mcCumulativeChart = echarts.init(cumDom);
+            mcTotalReturnChart = echarts.init(retDom);
+            mcMaxDrawdownChart = echarts.init(ddDom);
+
+            mcCumulativeChart.setOption({
+                tooltip: { trigger: 'axis', backgroundColor: 'rgba(22,26,30,0.8)', borderColor: 'rgba(240,185,11,0.5)', textStyle: { color: '#eaecef' } },
+                legend: { data: results.map(r => r.name), top: 10, textStyle: { color: '#eaecef' } },
+                grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                xAxis: { type: 'category', data: dates, axisLine: { lineStyle: { color: 'rgba(240,185,11,0.2)' } }, axisLabel: { color: '#b0b8db', formatter: v => v.substring(0, 10) } },
+                yAxis: { type: 'value', axisLine: { lineStyle: { color: 'rgba(240,185,11,0.2)' } }, splitLine: { lineStyle: { color: 'rgba(240,185,11,0.1)', type: 'dashed' } }, axisLabel: { color: '#b0b8db', formatter: '{value}%' } },
+                series
+            });
+
+            mcRenderBarCharts(results);
+
+            window.addEventListener('resize', () => {
+                if (mcCumulativeChart) mcCumulativeChart.resize();
+                if (mcTotalReturnChart) mcTotalReturnChart.resize();
+                if (mcMaxDrawdownChart) mcMaxDrawdownChart.resize();
+            });
+        }
+
+        function mcRenderBarCharts(results) {
+            const strategies = results.map(r => r.name);
+            const returns = results.map(r => r.totalReturn.toFixed(2));
+            const drawdowns = results.map(r => r.maxDrawdown.toFixed(2));
+
+            if (!mcTotalReturnChart || !mcMaxDrawdownChart) return;
+
+            mcTotalReturnChart.setOption({
+                tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, backgroundColor: 'rgba(22,26,30,0.8)', borderColor: 'rgba(240,185,11,0.5)', textStyle: { color: '#eaecef' } },
+                grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                xAxis: { type: 'category', data: strategies, axisLine: { lineStyle: { color: 'rgba(240,185,11,0.2)' } }, axisLabel: { color: '#b0b8db', rotate: 30 } },
+                yAxis: { type: 'value', axisLine: { lineStyle: { color: 'rgba(240,185,11,0.2)' } }, splitLine: { lineStyle: { color: 'rgba(240,185,11,0.1)', type: 'dashed' } }, axisLabel: { color: '#b0b8db', formatter: '{value}%' } },
+                series: [{ name: 'Total Return', type: 'bar', data: returns, itemStyle: { color: '#f0b90b' } }]
+            });
+
+            mcMaxDrawdownChart.setOption({
+                tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, backgroundColor: 'rgba(22,26,30,0.8)', borderColor: 'rgba(240,185,11,0.5)', textStyle: { color: '#eaecef' } },
+                grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                xAxis: { type: 'category', data: strategies, axisLine: { lineStyle: { color: 'rgba(240,185,11,0.2)' } }, axisLabel: { color: '#b0b8db', rotate: 30 } },
+                yAxis: { type: 'value', axisLine: { lineStyle: { color: 'rgba(240,185,11,0.2)' } }, splitLine: { lineStyle: { color: 'rgba(240,185,11,0.1)', type: 'dashed' } }, axisLabel: { color: '#b0b8db', formatter: '{value}%' } },
+                series: [{ name: 'Max Drawdown', type: 'bar', data: drawdowns, itemStyle: { color: '#f6465d' } }]
+            });
+        }
+
+        function mcRenderComparisonTable(results) {
+            const tableBody = document.getElementById('comparison-table-body');
+            if (!tableBody) return;
+            tableBody.innerHTML = results.map(r => `
+                <tr>
+                    <td>${r.name}</td>
+                    <td class="bt-mono">${r.totalReturn.toFixed(2)}%</td>
+                    <td class="bt-mono">${r.maxDrawdown.toFixed(2)}%</td>
+                    <td class="bt-mono">${r.trades}</td>
+                </tr>
+            `).join('');
+        }
+
+        function mcRenderStrategyParamsTable() {
+            const ff = document.getElementById('mc-desc-fourfactor');
+            if (ff) {
+                ff.innerText =
+                    `w_range=${PARAMS.normalization.choppyWindowDays}, w_trend=${PARAMS.normalization.trendWindowDays}, ` +
+                    `q=(T:${formatNumberUpTo2(PARAMS.percentiles.trend * 100)}%, M:${formatNumberUpTo2(PARAMS.percentiles.money * 100)}%, ` +
+                    `S:${formatNumberUpTo2(PARAMS.percentiles.sector * 100)}%, VP:${formatNumberUpTo2(PARAMS.percentiles.vp * 100)}%), ` +
+                    `chase=${formatNumberUpTo2(PARAMS.filters.chaseRet5Max * 100)}%, tp=${formatNumberUpTo2(PARAMS.filters.takeProfitRet1 * 100)}%, sl=${formatNumberUpTo2(PARAMS.filters.stopLossRet1 * 100)}%`;
+            }
+
+            const dca = document.getElementById('mc-desc-dca');
+            if (dca) dca.innerText = `weekday=${MC_PARAMS.dca.weekday}`;
+
+            const grid = document.getElementById('mc-desc-grid');
+            if (grid) grid.innerText = `grid spacing=${formatNumberUpTo2(MC_PARAMS.grid.spacing * 100)}%`;
+
+            const ma = document.getElementById('mc-desc-ma');
+            if (ma) ma.innerText = `MA period=${MC_PARAMS.ma.period} days`;
+
+            const bh = document.getElementById('mc-desc-bh');
+            if (bh) bh.innerText = `start offset=${MC_PARAMS.buyHold.startOffsetDays} days`;
+        }
+
+        function mcRunModelComparisonFromData(data, modeLabel) {
+            const strategies = [
+                { name: 'Four-Factor System', fn: mcRunFourFactorStrategy },
+                { name: 'Lazy DCA', fn: mcRunDCAStrategy },
+                { name: 'Grid Trading', fn: mcRunGridStrategy },
+                { name: 'MA Breakout', fn: mcRunMAStrategy },
+                { name: 'Buy & Hold', fn: mcRunBuyHoldStrategy }
+            ];
+
+            const results = strategies.map(s => ({ name: s.name, ...s.fn(data) }));
+
+            document.getElementById('comparison-placeholder').style.display = 'none';
+            document.getElementById('comparison-charts').style.display = 'block';
+
+            const wrap = document.getElementById('comparison-cumulative-wrap');
+            if (wrap) wrap.style.display = 'block';
+            const note = document.getElementById('comparison-folder-note');
+            if (note) {
+                note.style.display = 'none';
+                note.innerText = '';
+            }
+            const returnTitle = document.getElementById('comparison-return-title');
+            if (returnTitle) returnTitle.innerText = modeLabel ? `Total Return Comparison (${modeLabel})` : 'Total Return Comparison';
+            const ddTitle = document.getElementById('comparison-dd-title');
+            if (ddTitle) ddTitle.innerText = modeLabel ? `Maximum Drawdown Comparison (${modeLabel})` : 'Maximum Drawdown Comparison';
+            const sumTitle = document.getElementById('comparison-summary-title');
+            if (sumTitle) sumTitle.innerText = modeLabel ? `Summary Table (${modeLabel})` : 'Summary Table';
+
+            mcRenderComparisonCharts(data, results);
+            mcRenderComparisonTable(results);
+            mcRenderStrategyParamsTable();
+
+            setTimeout(() => {
+                if (mcCumulativeChart) mcCumulativeChart.resize();
+                if (mcTotalReturnChart) mcTotalReturnChart.resize();
+                if (mcMaxDrawdownChart) mcMaxDrawdownChart.resize();
+            }, 0);
+        }
+
+        async function mcRunFolderComparison(files) {
+            const statusEl = document.getElementById('comparison-folder-status');
+            if (statusEl) statusEl.innerText = `Parsing ${files.length} files...`;
+
+            const strategies = [
+                { name: 'Four-Factor System', fn: mcRunFourFactorStrategy },
+                { name: 'Lazy DCA', fn: mcRunDCAStrategy },
+                { name: 'Grid Trading', fn: mcRunGridStrategy },
+                { name: 'MA Breakout', fn: mcRunMAStrategy },
+                { name: 'Buy & Hold', fn: mcRunBuyHoldStrategy }
+            ];
+
+            const acc = new Map();
+            for (const s of strategies) {
+                acc.set(s.name, { sumRet: 0, sumDd: 0, sumTrades: 0, n: 0, sumCapCurve: null });
+            }
+
+            let okFiles = 0;
+            let skippedFiles = 0;
+            let minLen = Infinity;
+
+            for (let i = 0; i < files.length; i++) {
+                const f = files[i];
+                if (statusEl) statusEl.innerText = `Processing: ${f.name} (${i + 1}/${files.length})`;
+                try {
+                    const raw = await mcParseCsvFile(f);
+                    const data = mcPrepareData(raw);
+                    okFiles += 1;
+                    if (data.length < minLen) {
+                        minLen = data.length;
+                        for (const s of strategies) {
+                            const a = acc.get(s.name);
+                            if (a.sumCapCurve && a.sumCapCurve.length > minLen) {
+                                a.sumCapCurve = a.sumCapCurve.slice(0, minLen);
+                            }
+                        }
+                    }
+                    for (const s of strategies) {
+                        const r = s.fn(data);
+                        const a = acc.get(s.name);
+                        a.sumRet += r.totalReturn;
+                        a.sumDd += r.maxDrawdown;
+                        a.sumTrades += r.trades;
+                        a.n += 1;
+
+                        const capCurve = (r.equityCurve || []).slice(0, minLen).map(v => v / 100000);
+                        if (!a.sumCapCurve) {
+                            a.sumCapCurve = new Array(minLen).fill(0);
+                        } else if (a.sumCapCurve.length > minLen) {
+                            a.sumCapCurve = a.sumCapCurve.slice(0, minLen);
+                        }
+                        for (let j = 0; j < minLen; j++) {
+                            a.sumCapCurve[j] += (capCurve[j] ?? 1);
+                        }
+                    }
+                } catch (e) {
+                    skippedFiles += 1;
+                }
+            }
+
+            const results = strategies.map(s => {
+                const a = acc.get(s.name);
+                const n = a.n || 1;
+                return {
+                    name: s.name,
+                    totalReturn: a.n ? a.sumRet / n : 0,
+                    maxDrawdown: a.n ? a.sumDd / n : 0,
+                    trades: a.n ? Math.round(a.sumTrades / n) : 0,
+                    equityCurve: a.sumCapCurve ? a.sumCapCurve.map(v => (v / n) * 100000) : []
+                };
+            });
+
+            document.getElementById('comparison-placeholder').style.display = 'none';
+            document.getElementById('comparison-charts').style.display = 'block';
+
+            const wrap = document.getElementById('comparison-cumulative-wrap');
+            if (wrap) wrap.style.display = 'block';
+            const note = document.getElementById('comparison-folder-note');
+            if (note) {
+                note.style.display = 'block';
+                note.innerText =
+                    'Folder mode uses two aggregation methods: ' +
+                    '(1) the line chart shows the average equity curve aligned by relative day index and truncated to the shortest length across used files; ' +
+                    '(2) the bar chart/table show the simple average of per-stock total return / max drawdown / trades over each stock’s full available range. ' +
+                    'Therefore, the final point of the line chart may not match the bar value.';
+            }
+
+            const returnTitle = document.getElementById('comparison-return-title');
+            if (returnTitle) returnTitle.innerText = `Avg. Total Return (used=${okFiles}, skipped=${skippedFiles})`;
+            const ddTitle = document.getElementById('comparison-dd-title');
+            if (ddTitle) ddTitle.innerText = `Avg. Max Drawdown (used=${okFiles}, skipped=${skippedFiles})`;
+            const sumTitle = document.getElementById('comparison-summary-title');
+            if (sumTitle) sumTitle.innerText = `Summary Table (Averages across used=${okFiles})`;
+
+            const pseudoData = new Array(Number.isFinite(minLen) && minLen !== Infinity ? minLen : 0)
+                .fill(0)
+                .map((_, i) => ({ date: `Day ${i + 1}` }));
+
+            if (pseudoData.length) {
+                mcRenderComparisonCharts(pseudoData, results);
+            } else {
+                const placeholder = document.getElementById('comparison-placeholder');
+                if (placeholder) placeholder.style.display = 'block';
+            }
+            mcRenderComparisonTable(results);
+            mcRenderStrategyParamsTable();
+
+            if (statusEl) statusEl.innerText = `Done: used=${okFiles}, skipped=${skippedFiles}.`;
+        }
+
+        function resizeComparisonCharts() {
+            if (mcCumulativeChart) mcCumulativeChart.resize();
+            if (mcTotalReturnChart) mcTotalReturnChart.resize();
+            if (mcMaxDrawdownChart) mcMaxDrawdownChart.resize();
+        }
+
+        function switchSection(sectionId) {
+            document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+            document.querySelector(`.nav-item[onclick*="${sectionId}"]`).classList.add('active');
+            document.querySelectorAll('.content-section').forEach(section => section.classList.remove('active'));
+            document.getElementById(sectionId).classList.add('active');
+            if (sectionId === 'dashboard' && mainChart) {
+                setTimeout(() => { mainChart.resize(); factorChart.resize(); }, 0);
+            }
+            if (sectionId === 'model-comparison') {
+                setTimeout(() => { resizeComparisonCharts(); }, 0);
+            }
+        }
+
+        window.onload = function() {
+            window.addEventListener('resize', () => { if (mainChart) { mainChart.resize(); factorChart.resize(); } });
+            // Initialize formula rendering
+            renderMathInElement(document.body, {
+                delimiters: [
+                    {left: '$$', right: '$$', display: true},
+                    {left: '$', right: '$', display: false}
+                ],
+                throwOnError : false
+            });
+
+            const applyBtn = document.getElementById('apply-params-btn');
+            if (applyBtn) {
+                applyBtn.addEventListener('click', applyParamsFromUI);
+            }
+
+            const btApplyBtn = document.getElementById('bt-apply-params-btn');
+            if (btApplyBtn) {
+                btApplyBtn.addEventListener('click', btApplyParamsFromUI);
+            }
+            const btFileInput = document.getElementById('bt-fileInput');
+            if (btFileInput) {
+                btFileInput.addEventListener('change', (e) => {
+                    if (btIsRunning) {
+                        const status = document.getElementById('bt-status');
+                        if (status) status.innerText = 'Busy. Please wait...';
+                        return;
+                    }
+                    const files = Array.from(e.target.files || []);
+                    if (!files.length) return;
+                    const folderInputEl = document.getElementById('bt-folderInput');
+                    if (folderInputEl) folderInputEl.value = '';
+                    btLastFiles = files;
+                    btIsRunning = true;
+                    btHandleFiles(files).finally(() => {
+                        btIsRunning = false;
+                        e.target.value = '';
+                    });
+                });
+            }
+            const btFolderInput = document.getElementById('bt-folderInput');
+            if (btFolderInput) {
+                btFolderInput.addEventListener('change', (e) => {
+                    if (btIsRunning) {
+                        const status = document.getElementById('bt-status');
+                        if (status) status.innerText = 'Busy. Please wait...';
+                        return;
+                    }
+                    const allFiles = Array.from(e.target.files || []);
+                    const files = allFiles.filter(f => String(f.name || '').toLowerCase().endsWith('.csv'));
+                    const status = document.getElementById('bt-status');
+                    const fileInputEl = document.getElementById('bt-fileInput');
+                    if (fileInputEl) fileInputEl.value = '';
+                    if (!files.length) {
+                        if (status) status.innerText = 'No CSV files found in the selected folder.';
+                        return;
+                    }
+                    const folderName = files[0].webkitRelativePath ? String(files[0].webkitRelativePath).split('/')[0] : 'selected folder';
+                    if (status) status.innerText = `Folder selected: ${folderName}. Found ${files.length} CSV files.`;
+                    btLastFiles = files;
+                    btIsRunning = true;
+                    btHandleFiles(files).finally(() => {
+                        btIsRunning = false;
+                        e.target.value = '';
+                    });
+                });
+            }
+            syncBatchParamsUIFromParams();
+            syncComparisonParamsUIFromParams();
+            mcRenderStrategyParamsTable();
+
+            const comparisonInput = document.getElementById('comparison-csvFile');
+            if (comparisonInput) {
+                comparisonInput.addEventListener('change', async (e) => {
+                    if (mcIsRunning) {
+                        const statusEl = document.getElementById('comparison-parse-status');
+                        if (statusEl) statusEl.innerText = 'Busy. Please wait...';
+                        return;
+                    }
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    const statusEl = document.getElementById('comparison-parse-status');
+                    if (statusEl) statusEl.innerText = 'Reading file...';
+                    const folderInputEl = document.getElementById('comparison-folderInput');
+                    if (folderInputEl) folderInputEl.value = '';
+                    mcIsRunning = true;
+                    try {
+                        const raw = await mcParseCsvFile(file);
+                        const data = mcPrepareData(raw);
+                        if (statusEl) statusEl.innerText = 'Done!';
+                        const folderStatus = document.getElementById('comparison-folder-status');
+                        if (folderStatus) folderStatus.innerText = '';
+                        mcLastSingleData = data;
+                        mcLastSingleLabel = file.name;
+                        mcLastFolderFiles = [];
+                        mcRunModelComparisonFromData(data, file.name);
+                    } catch (err) {
+                        console.error(err);
+                        if (statusEl) statusEl.innerText = 'Parse failed';
+                    } finally {
+                        mcIsRunning = false;
+                        e.target.value = '';
+                    }
+                });
+            }
+
+            const comparisonFolder = document.getElementById('comparison-folderInput');
+            if (comparisonFolder) {
+                comparisonFolder.addEventListener('change', async (e) => {
+                    if (mcIsRunning) {
+                        const statusEl = document.getElementById('comparison-folder-status');
+                        if (statusEl) statusEl.innerText = 'Busy. Please wait...';
+                        return;
+                    }
+                    const allFiles = Array.from(e.target.files || []);
+                    const files = allFiles.filter(f => String(f.name || '').toLowerCase().endsWith('.csv'));
+                    const statusEl = document.getElementById('comparison-folder-status');
+                    const singleStatus = document.getElementById('comparison-parse-status');
+                    if (singleStatus) singleStatus.innerText = '';
+                    const singleInputEl = document.getElementById('comparison-csvFile');
+                    if (singleInputEl) singleInputEl.value = '';
+                    if (!files.length) {
+                        if (statusEl) statusEl.innerText = 'No CSV files found in the selected folder.';
+                        return;
+                    }
+                    if (statusEl) statusEl.innerText = `Folder selected. Found ${files.length} CSV files.`;
+                    mcLastFolderFiles = files;
+                    mcLastSingleData = null;
+                    mcLastSingleLabel = '';
+                    mcIsRunning = true;
+                    try {
+                        await mcRunFolderComparison(files);
+                    } finally {
+                        mcIsRunning = false;
+                        e.target.value = '';
+                    }
+                });
+            }
+
+            const mcApplyBtn = document.getElementById('mc-apply-params-btn');
+            if (mcApplyBtn) {
+                mcApplyBtn.addEventListener('click', mcApplyParamsFromUI);
+            }
+        };
+
+        document.getElementById('csvFile').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const statusEl = document.getElementById('parse-status');
+            statusEl.innerText = 'Reading file...';
+            Papa.parse(file, {
+                header: true,
+                dynamicTyping: true,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    if (results.data.length < 120) {
+                        alert('Parse failed: insufficient data (at least 120 days required)');
+                        statusEl.innerText = 'Parse failed: insufficient data (at least 120 days required)';
+                        return;
+                    }
+                    currentRawData = results.data;
+                    applyAnalysis();
+                }
+            });
+        });
+
+        function applyAnalysis() {
+            const statusEl = document.getElementById('parse-status');
+            statusEl.innerText = 'Computing indicators and rendering...';
+            try {
+                document.getElementById('chart-placeholder').style.display = 'none';
+                document.getElementById('chart-container').style.display = 'block';
+                document.getElementById('recommendation-panel').style.display = 'block';
+                document.getElementById('status-grid-container').style.display = 'block';
+                document.getElementById('slider-box').style.display = 'block';
+                document.getElementById('bottom-controls-area').style.display = 'flex';
+                document.getElementById('legend-area').style.display = 'flex';
+                processAndRender(currentRawData);
+                statusEl.innerText = 'Done!';
+            } catch (err) {
+                console.error(err);
+                statusEl.innerText = 'Error';
+            }
+        }
+
+        // 4. Core processing logic
+        function processAndRender(rawData) {
+            const data = rawData.filter(d => d.Date && d.Close != null);
+            const dates = data.map(d => String(d.Date));
+            const opens = data.map(d => Number(d.Open) || 0);
+            const closes = data.map(d => Number(d.Close) || 0);
+            const highs = data.map(d => Number(d.High) || 0);
+            const lows = data.map(d => Number(d.Low) || 0);
+            const volumes = data.map(d => Number(d.Volume) || 0);
+            const sectorReturns = data.map(d => Number(d.Sector_Return) || 0);
+
+            // 1. Raw factors (t-1)
+            const raw = { trend: [], money: [], sector: [], vp: [] };
+            for (let i = 0; i < data.length; i++) {
+                const prev = i - 1;
+                if (prev < 0) {
+                    raw.trend.push(0); raw.money.push(0); raw.sector.push(0); raw.vp.push(0);
+                    continue;
+                }
+                // Trend: 0.6 * Ret5 + 0.4 * (MA5-MA20)/MA20
+                const ret5 = prev >= 5 ? (closes[prev] / closes[prev-5] - 1) : 0;
+                const ma5 = prev >= 4 ? (closes.slice(prev-4, prev+1).reduce((a,b)=>a+b,0)/5) : closes[prev];
+                const ma20 = prev >= 19 ? (closes.slice(prev-19, prev+1).reduce((a,b)=>a+b,0)/20) : closes[prev];
+                raw.trend.push(0.6 * ret5 + 0.4 * (ma5 - ma20) / (ma20 || 1));
+
+                // Money: 0.7 * VolRatio + 0.3 * Amp
+                const volMa20 = prev >= 19 ? (volumes.slice(prev-19, prev+1).reduce((a,b)=>a+b,0)/20) : volumes[prev];
+                const volRatio = volumes[prev] / (volMa20 || 1);
+                const amp = (highs[prev] - lows[prev]) / (closes[prev] || 1);
+                raw.money.push(0.7 * volRatio + 0.3 * amp);
+
+                // Sector: 0.5 * SectorRet + 0.5 * (StockRet1 - SectorRet)
+                const stockRet1 = prev >= 1 ? (closes[prev] / closes[prev-1] - 1) : 0;
+                raw.sector.push(0.5 * sectorReturns[prev] + 0.5 * (stockRet1 - sectorReturns[prev]));
+
+                // VP: 0.6 * (Vol * Ret1) + 0.4 * Pos5
+                const ret1 = prev >= 1 ? (closes[prev] / closes[prev-1] - 1) : 0;
+                let r5 = highs[prev] - lows[prev], minL5 = lows[prev];
+                if (prev >= 4) {
+                    r5 = Math.max(...highs.slice(prev-4, prev+1)) - Math.min(...lows.slice(prev-4, prev+1));
+                    minL5 = Math.min(...lows.slice(prev-4, prev+1));
+                }
+                const pos5 = (closes[prev] - minL5) / (r5 || 1);
+                raw.vp.push(0.6 * (volumes[prev] * ret1) + 0.4 * pos5);
+            }
+
+            // 2. Normalization & percentiles (dynamic window)
+            const pw = PARAMS.percentiles.windowDays;
+
+            const scores = { trend: [], money: [], sector: [], vp: [] };
+            for (let i = 0; i < data.length; i++) {
+                // 30-day volatility proxy
+                let vol30 = 0;
+                if (i >= PARAMS.normalization.volLookbackDays) {
+                    let sumV = 0;
+                    for (let j = i - PARAMS.normalization.volLookbackDays; j < i; j++) {
+                        sumV += (highs[j] - lows[j]) / (closes[j] || 1);
+                    }
+                    vol30 = sumV / PARAMS.normalization.volLookbackDays;
+                }
+                
+                // Dynamic normalization window
+                const zw = (vol30 < PARAMS.normalization.volThreshold) ? PARAMS.normalization.choppyWindowDays : PARAMS.normalization.trendWindowDays;
+
+                // Local Z-score
+                scores.trend.push(singleZ(raw.trend.slice(0, i + 1), zw));
+                scores.money.push(singleZ(raw.money.slice(0, i + 1), zw));
+                scores.sector.push(singleZ(raw.sector.slice(0, i + 1), zw));
+                scores.vp.push(singleZ(raw.vp.slice(0, i + 1), zw));
+            }
+
+            const pCut = {
+                trend: rollingP(scores.trend, pw, PARAMS.percentiles.trend),
+                money: rollingP(scores.money, pw, PARAMS.percentiles.money),
+                sector: rollingP(scores.sector, pw, PARAMS.percentiles.sector),
+                vp: rollingP(scores.vp, pw, PARAMS.percentiles.vp)
+            };
+
+            // 3. Scoring & decision (0/1)
+            const factors = { trend: [], money: [], sector: [], vp: [], final: [] };
+            for (let i = 0; i < data.length; i++) {
+                const prev = i - 1;
+                if (prev < 0) {
+                    factors.trend.push(-1); factors.money.push(-1); factors.sector.push(-1); factors.vp.push(-1); factors.final.push(0);
+                    continue;
+                }
+                const sT = scores.trend[i], sM = scores.money[i], sS = scores.sector[i], sV = scores.vp[i];
+                
+                if (sT === null || sM === null || sS === null || sV === null || pCut.trend[i] === null || pCut.money[i] === null || pCut.sector[i] === null || pCut.vp[i] === null) {
+                    factors.trend.push(-1); factors.money.push(-1); factors.sector.push(-1); factors.vp.push(-1);
+                    factors.final.push(0);
+                    continue;
+                }
+
+                const scT = sT > pCut.trend[i] ? 1 : 0;
+                const scM = sM > pCut.money[i] ? 1 : 0;
+                const scS = sS > pCut.sector[i] ? 1 : 0;
+                const scV = sV > pCut.vp[i] ? 1 : 0;
+                factors.trend.push(scT); factors.money.push(scM); factors.sector.push(scS); factors.vp.push(scV);
+
+                const total = scT + scM + scS + scV;
+                const ret5prev = prev >= 5 ? (closes[prev] / closes[prev-5] - 1) : 0;
+                const ret1prev = prev >= 1 ? (closes[prev] / closes[prev-1] - 1) : 0;
+                let res = 0;
+                // Rule: strong sector + total score >= 3 + chase filter + risk filter
+                if (scS === 1 && total >= 3 && ret5prev <= PARAMS.filters.chaseRet5Max) {
+                    res = 1;
+                    // Risk filter: if prior-day return hits TP/SL, do not go long today
+                    if (ret1prev >= PARAMS.filters.takeProfitRet1 || ret1prev <= -PARAMS.filters.stopLossRet1) res = 0;
+                }
+                factors.final.push(res);
+            }
+
+            // Prediction day (t+1)
+            const nextDates = [...dates];
+            const lastD = new Date(dates[dates.length-1].replace(/-/g, '/'));
+            if (!isNaN(lastD.getTime())) {
+                lastD.setDate(lastD.getDate() + (lastD.getDay() === 5 ? 3 : 1));
+                nextDates.push(lastD.toISOString().split('T')[0] + ' (Forecast)');
+                
+                const prev = data.length - 1;
+                // Raw for t+1
+                const ret5 = (closes[prev] / closes[prev-5] - 1);
+                const ma5 = closes.slice(prev-4, prev+1).reduce((a,b)=>a+b,0)/5;
+                const ma20 = closes.slice(prev-19, prev+1).reduce((a,b)=>a+b,0)/20;
+                const rawT = 0.6 * ret5 + 0.4 * (ma5 - ma20) / (ma20 || 1);
+
+                const volRatio = volumes[prev] / (volumes.slice(prev-19, prev+1).reduce((a,b)=>a+b,0)/20 || 1);
+                const rawM = 0.7 * volRatio + 0.3 * (highs[prev] - lows[prev]) / (closes[prev] || 1);
+
+                const rawS = 0.5 * sectorReturns[prev] + 0.5 * ( (closes[prev]/closes[prev-1]-1) - sectorReturns[prev]);
+
+                const r5 = Math.max(...highs.slice(prev-4, prev+1)) - Math.min(...lows.slice(prev-4, prev+1));
+                const pos5 = (closes[prev] - Math.min(...lows.slice(prev-4, prev+1))) / (r5 || 1);
+                const rawV = 0.6 * (volumes[prev] * (closes[prev]/closes[prev-1]-1)) + 0.4 * pos5;
+
+                // Scoring for t+1
+                let vol30last = 0;
+                let sumV = 0;
+                const lb = PARAMS.normalization.volLookbackDays;
+                for (let j = prev - lb + 1; j <= prev; j++) {
+                    sumV += (highs[j] - lows[j]) / (closes[j] || 1);
+                }
+                vol30last = sumV / lb;
+                const zw_last = (vol30last < PARAMS.normalization.volThreshold) ? PARAMS.normalization.choppyWindowDays : PARAMS.normalization.trendWindowDays;
+
+                const sT = singleZ([...raw.trend, rawT], zw_last);
+                const sM = singleZ([...raw.money, rawM], zw_last);
+                const sS = singleZ([...raw.sector, rawS], zw_last);
+                const sV = singleZ([...raw.vp, rawV], zw_last);
+
+                const p70T = singleP([...scores.trend, sT], pw, PARAMS.percentiles.trend);
+                const p70M = singleP([...scores.money, sM], pw, PARAMS.percentiles.money);
+                const p70S = singleP([...scores.sector, sS], pw, PARAMS.percentiles.sector);
+                const p70V = singleP([...scores.vp, sV], pw, PARAMS.percentiles.vp);
+
+                if (sT === null || sM === null || sS === null || sV === null || p70T === null || p70M === null || p70S === null || p70V === null) {
+                    factors.trend.push(-1); factors.money.push(-1); factors.sector.push(-1); factors.vp.push(-1);
+                    factors.final.push(0);
+                } else {
+                    const scT = sT > p70T ? 1 : 0;
+                    const scM = sM > p70M ? 1 : 0;
+                    const scS = sS > p70S ? 1 : 0;
+                    const scV = sV > p70V ? 1 : 0;
+
+                    factors.trend.push(scT); factors.money.push(scM); factors.sector.push(scS); factors.vp.push(scV);
+                    const total = scT + scM + scS + scV;
+                    const ret5prev = (closes[prev] / closes[prev-5] - 1);
+                    const ret1last = (closes[prev] / closes[prev-1] - 1);
+                    let res = 0;
+                    if (scS === 1 && total >= 3 && ret5prev <= PARAMS.filters.chaseRet5Max) {
+                        res = 1;
+                        if (ret1last >= PARAMS.filters.takeProfitRet1 || ret1last <= -PARAMS.filters.stopLossRet1) res = 0;
+                    }
+                    factors.final.push(res);
+                }
+            }
+
+            // Stats
+            let signals = 0, hits = 0;
+            for (let i=1; i<factors.final.length-1; i++) {
+                if (factors.final[i] === 1) { signals++; if (closes[i] > opens[i]) hits++; }
+            }
+            document.getElementById('accuracy-display').innerText = `Historical signal accuracy: ${signals ? (hits/signals*100).toFixed(2) : 0}%`;
+
+            let cap = 1.0, pos = false, entry = 0;
+            for (let i=1; i<factors.final.length-1; i++) {
+                if (factors.final[i] === 1 && !pos) { pos = true; entry = opens[i]; }
+                else if (factors.final[i] === 0 && pos) { pos = false; cap *= (opens[i]/entry); }
+            }
+            if (pos) cap *= (closes[data.length-1]/entry);
+            const ret = ((cap - 1) * 100).toFixed(2);
+            const retEl = document.getElementById('return-display');
+            retEl.innerText = `Estimated return: ${ret}%`;
+            retEl.style.color = ret >= 0 ? '#f6465d' : '#0ecb81';
+
+            const rm = computeRiskMetricsFromSignals(opens, closes, factors.final.slice(0, -1));
+            const setText = (id, value) => {
+                const el = document.getElementById(id);
+                if (el) el.innerText = value;
+            };
+            if (!rm) {
+                setText('risk-annret', '--');
+                setText('risk-annvol', '--');
+                setText('risk-sharpe', '--');
+                setText('risk-sortino', '--');
+                setText('risk-calmar', '--');
+                setText('risk-maxdd', '--');
+                setText('risk-profitfactor', '--');
+                setText('risk-holddays', '--');
+            } else {
+                setText('risk-annret', formatPctFixed(rm.annRet * 100));
+                setText('risk-annvol', formatPctFixed(rm.annVol * 100));
+                setText('risk-sharpe', formatNumFixed(rm.sharpe));
+                setText('risk-sortino', formatNumFixed(rm.sortino));
+                setText('risk-calmar', formatNumFixed(rm.calmar));
+                setText('risk-maxdd', formatPctFixed(rm.maxDD * 100));
+                setText('risk-profitfactor', rm.profitFactor === Infinity ? 'Inf' : formatNumFixed(rm.profitFactor));
+                setText('risk-holddays', rm.avgHold === null ? '--' : formatNumFixed(rm.avgHold, 1));
+            }
+
+            // Rec
+            const last = factors.final[factors.final.length-1], prevS = factors.final[factors.final.length-2];
+            const recP = document.getElementById('recommendation-panel');
+            recP.innerHTML = `<span class="recommend-label">Tomorrow:</span><span>${last ? 'Buy' : (prevS ? 'Sell' : 'Hold')}</span>`;
+            recP.className = `recommendation-panel ${last ? 'recommend-buy' : (prevS ? 'recommend-sell' : 'recommend-hold')}`;
+
+            // Slider
+            const slider = document.getElementById('time-slider');
+            slider.max = Math.max(0, nextDates.length - 20); slider.value = slider.max;
+            slider.oninput = function() {
+                const val = parseInt(this.value);
+                mainChart.dispatchAction({ type: 'dataZoom', startValue: val, endValue: val + 19 });
+                factorChart.dispatchAction({ type: 'dataZoom', startValue: val, endValue: val + 19 });
+            };
+
+            renderECharts(nextDates, opens, closes, lows, highs, factors);
+        }
+
+        // Helpers
+        function rollingZ(arr, n) {
+            return arr.map((_, i) => {
+                if (i < n - 1) return null;
+                const s = arr.slice(i - n + 1, i + 1);
+                const m = s.reduce((a,b)=>a+b,0)/s.length;
+                const d = Math.sqrt(s.reduce((a,b)=>a+Math.pow(b-m,2),0)/s.length);
+                return d ? (arr[i]-m)/d : 0;
+            });
+        }
+        function singleZ(arr, n) {
+            if (arr.length < n) return null;
+            const s = arr.slice(-n);
+            const m = s.reduce((a,b)=>a+b,0)/s.length;
+            const d = Math.sqrt(s.reduce((a,b)=>a+Math.pow(b-m,2),0)/s.length);
+            return d ? (arr[arr.length-1]-m)/d : 0;
+        }
+        function rollingP(arr, n, p) {
+            return arr.map((_, i) => {
+                const sub = arr.slice(Math.max(0, i - n + 1), i + 1);
+                const valid = sub.filter(v => v !== null);
+                if (valid.length < n) return null;
+                const s = [...valid].sort((a,b)=>a-b);
+                return s[Math.floor(s.length * p)] || 0;
+            });
+        }
+        function singleP(arr, n, p) {
+            const sub = arr.slice(-n);
+            const valid = sub.filter(v => v !== null);
+            if (valid.length < n) return null;
+            const s = [...valid].sort((a,b)=>a-b);
+            return s[Math.floor(s.length * p)] || 0;
+        }
+
+        function renderECharts(dates, opens, closes, lows, highs, factors) {
+            if (mainChart) { mainChart.dispose(); factorChart.dispose(); }
+            mainChart = echarts.init(document.getElementById('chart-container'));
+            factorChart = echarts.init(document.getElementById('status-grid-container'));
+            setTimeout(() => { mainChart.resize(); factorChart.resize(); }, 0);
+
+            const start = Math.max(0, dates.length - 20), end = dates.length - 1;
+
+            mainChart.setOption({
+                backgroundColor: 'transparent',
+                title: { text: 'Daily Candlestick & Bullish Signals', left: 10, textStyle: { color: '#f0b90b' } },
+                tooltip: { trigger: 'axis', axisPointer: { type: 'cross' }, backgroundColor: 'rgba(22,26,30,0.8)', borderColor: 'rgba(240,185,11,0.5)', textStyle: { color: '#eaecef' } },
+                grid: { left: '100px', right: '30px', bottom: '20px' },
+                xAxis: { type: 'category', data: dates, scale: true, axisLabel: { show: false }, axisLine: { lineStyle: { color: 'rgba(240,185,11,0.2)' } } },
+                yAxis: { scale: true, axisLine: { lineStyle: { color: 'rgba(240,185,11,0.2)' } }, splitLine: { lineStyle: { color: 'rgba(240,185,11,0.1)', type: 'dashed' } } },
+                dataZoom: [{ type: 'inside', startValue: start, endValue: end, minValueSpan: 19, maxValueSpan: 19, zoomLock: true }],
+                series: [
+                    { type: 'candlestick', data: opens.map((o, i) => [o, closes[i], lows[i], highs[i]]), itemStyle: { color: '#f6465d', color0: '#0ecb81', borderColor: '#f6465d', borderColor0: '#0ecb81' } },
+                    { name: 'Signal', type: 'scatter', data: factors.final.map((v, i) => (v === 1 && i < highs.length) ? [dates[i], highs[i] * 1.02] : null), symbol: 'triangle', symbolSize: 22, itemStyle: { color: '#f0b90b' }, z: 10 }
+                ]
+            });
+
+            const rows = ['Volume-Price (VP)', 'Sector', 'Money', 'Trend'];
+            const fData = [], hData = [];
+            [factors.vp, factors.sector, factors.money, factors.trend].forEach((arr, rIdx) => {
+                arr.forEach((v, cIdx) => {
+                    fData.push([cIdx, rIdx, v]);
+                    if (factors.final[cIdx] === 1) hData.push([cIdx, rIdx, v]);
+                });
+            });
+
+            factorChart.setOption({
+                backgroundColor: 'transparent',
+                tooltip: { position: 'top', backgroundColor: 'rgba(22,26,30,0.8)', borderColor: 'rgba(240,185,11,0.5)', textStyle: { color: '#eaecef' } },
+                grid: { left: '120px', right: '30px', top: '10px', bottom: '20px' },
+                xAxis: { type: 'category', data: dates, axisLabel: { show: false }, axisLine: { lineStyle: { color: 'rgba(240,185,11,0.2)' } } },
+                yAxis: { type: 'category', data: rows, axisLabel: { color: '#f0b90b', fontWeight: 'bold', fontSize: 14, margin: 95, align: 'left' } },
+                visualMap: { 
+                    show: false, 
+                    min: -1, 
+                    max: 1, 
+                    pieces: [
+                        {value: 1, color: '#f6465d'}, 
+                        {value: 0, color: '#0ecb81'},
+                        {value: -1, color: '#ffffff'} 
+                    ] 
+                },
+                dataZoom: [{ type: 'inside', startValue: start, endValue: end, minValueSpan: 19, maxValueSpan: 19, zoomLock: true }],
+                series: [
+                    { type: 'heatmap', data: fData, itemStyle: { borderWidth: 15, borderColor: '#0b0e11' }, z: 1 },
+                    { 
+                        name: 'Purple Resonance', 
+                        type: 'scatter', 
+                        coordinateSystem: 'cartesian2d', 
+                        symbol: 'rect', 
+                        symbolSize: (val, params) => {
+                            const gridWidth = factorChart.getWidth() - 150; // left: 120, right: 30
+                            const gridHeight = factorChart.getHeight() - 30; // top: 10, bottom: 20
+                            return [(gridWidth / 20) * 0.9, (gridHeight / 4) * 0.85]; // 0.9 width ratio, 0.85 height ratio
+                        },
+                        data: hData, 
+                        itemStyle: { 
+                            color: 'transparent', 
+                            borderColor: '#a333ff', 
+                            borderWidth: 3.3, 
+                            shadowBlur: 10, 
+                            shadowColor: '#a333ff' 
+                        }, 
+                        silent: true, 
+                        z: 10 
+                    }
+                ]
+            });
+
+            mainChart.on('dataZoom', (p) => {
+                const dz = mainChart.getOption().dataZoom[0];
+                if (dz.startValue !== undefined) document.getElementById('time-slider').value = dz.startValue;
+            });
+            mainChart.group = 'g1'; factorChart.group = 'g1'; echarts.connect('g1');
+        }
+    </script>
+</body>
+</html>
